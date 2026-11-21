@@ -141,6 +141,12 @@
                             {{ form.image3 }}
                         </div>
                     </div>
+                    <div class="form-field">
+                        <label for="{{ form.document.id_for_label }}">Document (optional)</label>
+                        {{ form.document }}
+                        <small>PDF, DOC or DOCX · up to 10 MB</small>
+                        {% for e in form.document.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+                    </div>
                 </div>
 
                 <div class="form-submit-row">

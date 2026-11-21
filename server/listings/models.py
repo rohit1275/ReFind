@@ -98,6 +98,7 @@ class Listing(models.Model):
     image = models.ImageField(upload_to='listings/', null=True, blank=True)
     image2 = models.ImageField(upload_to='listings/', null=True, blank=True)
     image3 = models.ImageField(upload_to='listings/', null=True, blank=True)
+    document = models.FileField(upload_to='documents/', null=True, blank=True)
     saved_by = models.ManyToManyField(
         settings.AUTH_USER_MODEL, related_name='saved_listings', blank=True
     )

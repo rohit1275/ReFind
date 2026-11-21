@@ -167,6 +167,18 @@ class MarketplacePageTests(TestCase):
         })
         self.assertRedirects(response, reverse('home'))
 
+    def test_login_rejects_external_next_redirect(self):
+        user = _verified_user(username='safe@ipu.in', email='safe@ipu.in')
+        response = self.client.post(
+            f"{reverse('auth')}?screen=login&next=https://example.com",
+            {
+                'action': 'login',
+                'email': 'safe@ipu.in',
+                'password': 'StrongPass123!',
+            },
+        )
+        self.assertRedirects(response, reverse('home'))
+
     def test_accepting_request_reserves_listing_and_rejects_competing_requests(self):
         owner = _verified_user(username='owner@ipu.in', email='owner@ipu.in')
         first = _verified_user(username='first@ipu.in', email='first@ipu.in')

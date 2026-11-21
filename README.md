@@ -127,6 +127,11 @@ should provide PostgreSQL, media storage, SMTP credentials, the allowed campus
 email domain, and a secret key through environment variables. Never commit
 credentials or `.env` files.
 
+Media uploads use Cloudinary when `CLOUDINARY_URI` is a valid
+`cloudinary://API_KEY:API_SECRET@CLOUD_NAME` URI. If it is missing or invalid,
+Django safely stores media locally. Upload fields reject files larger than 5 MB
+and non-image files.
+
 ## Scope and Limitations
 
 The initial release:

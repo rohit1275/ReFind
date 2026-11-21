@@ -90,6 +90,11 @@
                     <span>Looking for: <strong>{{ listing.wanted_item_text }}</strong></span>
                 </div>
                 {% endif %}
+                {% if listing.document %}
+                <a class="btn-outline" href="{{ listing.document.url }}" target="_blank" rel="noopener">
+                    <i data-lucide="file-down"></i> View document
+                </a>
+                {% endif %}
             </div>
 
             <!-- Actions -->

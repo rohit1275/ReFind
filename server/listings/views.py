@@ -9,7 +9,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import urlsafe_base64_decode
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode
 
 from .decorators import campus_verified_required
 from .forms import (
@@ -199,7 +199,13 @@ def auth(request):
             if user is not None:
                 login(request, user)
                 next_url = request.GET.get('next', reverse('home'))
-                return redirect(next_url)
+                if url_has_allowed_host_and_scheme(
+                    next_url,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    return redirect(next_url)
+                return redirect('home')
             messages.error(request, 'Those login details were not recognised. Check your email and password.')
             screen = 'login'
 

@@ -167,6 +167,32 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# Cloudinary media storage
+CLOUDINARY_URI = os.getenv('CLOUDINARY_URI', '').strip()
+cloudinary_config = None
+if CLOUDINARY_URI.startswith('cloudinary://'):
+    parsed_cloudinary = urlparse(CLOUDINARY_URI)
+    cloud_name = parsed_cloudinary.hostname
+    api_key = unquote(parsed_cloudinary.username or '')
+    api_secret = unquote(parsed_cloudinary.password or '')
+    if cloud_name and api_key and api_secret:
+        cloudinary_config = {
+            'cloud_name': cloud_name,
+            'api_key': api_key,
+            'api_secret': api_secret,
+        }
+
+if cloudinary_config:
+    STORAGES = {
+        'default': {'BACKEND': 'listings.storage.CloudinaryMediaStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+else:
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
