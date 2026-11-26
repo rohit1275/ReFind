@@ -21,7 +21,7 @@
         <div class="auth-campus-photo" aria-hidden="true"></div>
         <div class="auth-trust-list">
             <span><i data-lucide="shield-check"></i> Trusted student community</span>
-            <span><i data-lucide="users"></i> Safe local handovers</span>
+            <span><i data-lucide="users"></i> Safe in-person handovers, cash on delivery</span>
             <span><i data-lucide="leaf"></i> Promote reuse &amp; sustainability</span>
         </div>
     </section>
@@ -43,90 +43,102 @@
         <div class="auth-screen{% if screen == 'register' %} is-active{% endif %}" data-panel="register">
             <div class="auth-heading">
                 <h2>Create Your Account</h2>
-                <p>Register with any email address</p>
+                <p>{% if campus_domains %}Use an email from {% for d in campus_domains %}@{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Register with any email address{% endif %}</p>
             </div>
-            <form class="auth-form" method="post" action="{% url 'auth' %}" novalidate>
+            <form class="auth-form" method="post" action="{% url 'auth' %}?screen=register" novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="register">
+                {% with f=register_form %}
                 <label>
                     <span>Full Name</span>
-                    <div class="auth-input">
+                    <div class="auth-input{% if f.name.errors %} invalid{% endif %}">
                         <i data-lucide="user-round"></i>
-                        <input name="name" type="text" required autocomplete="name"
-                               placeholder="e.g. Harshit Singh">
+                        <input name="{{ f.name.html_name }}" type="text" required autocomplete="name" maxlength="120"
+                               value="{{ f.name.value|default:'' }}" placeholder="e.g. Harshit Singh">
                     </div>
+                    {% for e in f.name.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </label>
                 <label>
                     <span>Email</span>
-                    <div class="auth-input">
+                    <div class="auth-input{% if f.email.errors %} invalid{% endif %}">
                         <i data-lucide="mail"></i>
-                        <input name="email" type="email" required autocomplete="email"
-                               placeholder="you@gmail.com">
+                        <input name="{{ f.email.html_name }}" type="email" required autocomplete="email"
+                               value="{{ f.email.value|default:'' }}"
+                               placeholder="you@{{ campus_domains.0|default:'example.com' }}">
                     </div>
+                    {% for e in f.email.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </label>
                 <label>
                     <span>Password</span>
-                    <div class="auth-input">
+                    <div class="auth-input{% if f.password.errors %} invalid{% endif %}">
                         <i data-lucide="lock-keyhole"></i>
-                        <input name="password" type="password" required autocomplete="new-password"
-                               placeholder="Minimum 8 characters">
+                        <input name="{{ f.password.html_name }}" type="password" required autocomplete="new-password"
+                               minlength="8" placeholder="Minimum 8 characters">
                         <button type="button" class="password-toggle" aria-label="Show password">
                             <i data-lucide="eye"></i>
                         </button>
                     </div>
+                    {% for e in f.password.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </label>
                 <label>
                     <span>Confirm Password</span>
-                    <div class="auth-input">
+                    <div class="auth-input{% if f.confirm_password.errors %} invalid{% endif %}">
                         <i data-lucide="lock-keyhole"></i>
-                        <input name="confirm_password" type="password" required autocomplete="new-password"
+                        <input name="{{ f.confirm_password.html_name }}" type="password" required autocomplete="new-password"
                                placeholder="Repeat your password">
                         <button type="button" class="password-toggle" aria-label="Show password">
                             <i data-lucide="eye"></i>
                         </button>
                     </div>
+                    {% for e in f.confirm_password.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </label>
+                {% endwith %}
                 <button class="auth-primary" type="submit">
                     Create Account <i data-lucide="arrow-right"></i>
                 </button>
             </form>
-            <p class="auth-switch">Already have an account? <button type="button" data-go="login">Login</button></p>
+            <p class="auth-switch">Already have an account? <button type="button" data-go="login">Sign in</button></p>
         </div>
 
         <div class="auth-screen{% if screen == 'login' %} is-active{% endif %}" data-panel="login">
             <div class="auth-heading">
                 <h2>Welcome Back</h2>
-                <p>Access your ReFind account</p>
+                <p>Sign in to your ReFind account</p>
             </div>
             <form class="auth-form" method="post" action="{% url 'auth' %}?screen=login" novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="login">
+                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                {% with f=login_form %}
                 <label>
                     <span>Email</span>
-                    <div class="auth-input">
+                    <div class="auth-input{% if f.email.errors %} invalid{% endif %}">
                         <i data-lucide="mail"></i>
-                        <input name="email" type="email" required autocomplete="email"
-                               placeholder="you@gmail.com">
+                        <input name="{{ f.email.html_name }}" type="email" required autocomplete="email"
+                               value="{{ f.email.value|default:'' }}" placeholder="you@{{ campus_domains.0|default:'example.com' }}">
                     </div>
+                    {% for e in f.email.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </label>
                 <label>
                     <span>Password</span>
-                    <div class="auth-input">
+                    <div class="auth-input{% if f.password.errors %} invalid{% endif %}">
                         <i data-lucide="lock-keyhole"></i>
-                        <input name="password" type="password" required autocomplete="current-password">
+                        <input name="{{ f.password.html_name }}" type="password" required autocomplete="current-password">
                         <button type="button" class="password-toggle" aria-label="Show password">
                             <i data-lucide="eye"></i>
                         </button>
                     </div>
+                    {% for e in f.password.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </label>
                 <div class="auth-options">
                     <label class="remember">
-                        <input type="checkbox" name="remember"> <span>Remember me</span>
+                        <input type="checkbox" name="remember" value="1" checked> <span>Keep me signed in</span>
                     </label>
                     <a class="auth-link" href="{% url 'password_reset' %}">Forgot password?</a>
                 </div>
+                {% endwith %}
                 <button class="auth-primary" type="submit">
-                    Login <i data-lucide="arrow-right"></i>
+                    Sign in <i data-lucide="arrow-right"></i>
                 </button>
             </form>
             <p class="auth-switch">Don't have an account? <button type="button" data-go="register">Register</button></p>

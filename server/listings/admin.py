@@ -1,19 +1,19 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import Listing, Message, Report, Request, User
+from .models import Listing, Message, ModerationAction, Report, Request, User
 
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    list_display = ('email', 'full_name', 'campus_verified', 'role', 'is_active', 'date_joined')
-    list_filter = ('campus_verified', 'is_active', 'role')
+    list_display = ('email', 'full_name', 'campus_verified', 'role', 'is_active', 'is_demo', 'date_joined')
+    list_filter = ('campus_verified', 'is_active', 'role', 'is_demo')
     search_fields = ('email', 'full_name', 'first_name', 'last_name', 'username')
     ordering = ('-date_joined',)
     fieldsets = BaseUserAdmin.fieldsets + (
         ('ReFind profile', {
             'fields': ('full_name', 'phone', 'hostel', 'bio', 'avatar', 'avatar_initials',
-                       'role', 'campus_verified'),
+                       'role', 'campus_verified', 'email_verified_at', 'is_demo'),
         }),
     )
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
@@ -38,15 +38,19 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(Listing)
 class ListingAdmin(admin.ModelAdmin):
-    list_display = ('title', 'owner', 'listing_type', 'category', 'status', 'created_at')
-    list_filter = ('listing_type', 'category', 'condition', 'status')
+    list_display = ('title', 'owner', 'listing_type', 'category', 'status', 'is_featured', 'is_removed', 'is_demo', 'created_at')
+    list_filter = ('listing_type', 'category', 'condition', 'status', 'is_featured', 'is_removed', 'is_demo')
+    list_select_related = ('owner',)
+    raw_id_fields = ('owner',)
+    filter_horizontal = ()
+    exclude = ('saved_by',)
     search_fields = ('title', 'description', 'owner__email')
     ordering = ('-created_at',)
     actions = ('mark_unavailable', 'mark_available')
 
     @admin.action(description='Mark selected listings unavailable')
     def mark_unavailable(self, request, queryset):
-        queryset.update(status=Listing.Status.UNAVAILABLE)
+        queryset.update(status=Listing.Status.INACTIVE)
 
     @admin.action(description='Mark selected listings available')
     def mark_available(self, request, queryset):
@@ -55,8 +59,9 @@ class ListingAdmin(admin.ModelAdmin):
 
 @admin.register(Request)
 class RequestAdmin(admin.ModelAdmin):
-    list_display = ('listing', 'requester', 'status', 'rating', 'created_at')
-    list_filter = ('status',)
+    list_display = ('id', 'listing', 'requester', 'status', 'payment_method', 'payment_status', 'rating', 'created_at')
+    list_filter = ('status', 'payment_method', 'payment_status')
+    raw_id_fields = ('listing', 'requester', 'offered_listing', 'cancelled_by')
     search_fields = ('listing__title', 'requester__email')
     ordering = ('-created_at',)
 
@@ -70,8 +75,9 @@ class MessageAdmin(admin.ModelAdmin):
 
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
-    list_display = ('listing', 'reporter', 'status', 'created_at')
-    list_filter = ('status',)
+    list_display = ('listing', 'reporter', 'reason_category', 'status', 'created_at')
+    list_filter = ('status', 'reason_category')
+    raw_id_fields = ('listing', 'reporter', 'resolved_by')
     search_fields = ('listing__title', 'reason', 'reporter__email')
     ordering = ('-created_at',)
     actions = ('resolve_reports', 'dismiss_reports')
@@ -83,3 +89,16 @@ class ReportAdmin(admin.ModelAdmin):
     @admin.action(description='Dismiss selected reports')
     def dismiss_reports(self, request, queryset):
         queryset.update(status=Report.Status.DISMISSED)
+
+
+@admin.register(ModerationAction)
+class ModerationActionAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'actor', 'action', 'listing', 'target_user', 'note')
+    list_filter = ('action',)
+    readonly_fields = [f.name for f in ModerationAction._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False  # audit log is append-only

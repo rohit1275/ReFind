@@ -1,17 +1,39 @@
 {% extends "listings/layouts/main_layout.html" %}
 
-{% block title %}ReFind – Campus Marketplace{% endblock %}
+{% block title %}{% if active_category_label %}{{ active_category_label }} · {% elif filters.q %}“{{ filters.q }}” · {% endif %}ReFind – Campus Marketplace{% endblock %}
 
 {% block content %}
-{% include "listings/components/hero.html" %}
+{% if not browsing %}{% include "listings/components/hero.html" %}{% endif %}
 
 <main class="marketplace-shell">
     {% include "listings/components/search_bar.html" %}
 
+    {% if not browsing %}
+        {% if recently_viewed %}
+            {% include "listings/partials/section_row.html" with title="Recently Viewed" subtitle="Pick up where you left off" items=recently_viewed link="" key="viewed" %}
+        {% endif %}
+        {% for section in sections %}
+            {% include "listings/partials/section_row.html" with title=section.title subtitle=section.subtitle items=section.items link=section.link key=section.key %}
+        {% empty %}
+        <div class="empty-state large">
+            <i data-lucide="package-open"></i>
+            <h3>The marketplace is just getting started</h3>
+            <p>No items are listed yet. Be the first to share something with your campus.</p>
+            <a class="btn-primary" href="{% url 'listing-create' %}"><i data-lucide="plus"></i> List an item</a>
+        </div>
+        {% endfor %}
+        {% if sections %}
+        <div class="section-head all-head" id="all-listings">
+            <div><h2>All Listings</h2><p>Search, filter and sort everything available on campus</p></div>
+        </div>
+        {% endif %}
+    {% endif %}
+
+    {% if browsing or sections %}
     <button type="button" class="mobile-filters-toggle" id="mobile-filters-toggle">
         <i data-lucide="sliders-horizontal"></i> Filters
     </button>
-    <div class="mobile-filters-backdrop" id="mobile-filters-backdrop"></div>
+    <div class="mobile-filters-backdrop" id="mobile-filters-backdrop" hidden></div>
 
     <div class="content-grid">
         <div id="mobile-filters" class="filters-drawer-host">
@@ -21,36 +43,28 @@
         <section class="listings-area" aria-label="Product listings">
             <div class="results-toolbar">
                 <strong id="listing-count-label">
-                    <span id="listing-count">{{ listing_count }}</span>
-                    Listing{{ listing_count|pluralize }} Found
+                    {% if active_category_label %}{{ active_category_label }} · {% endif %}
+                    <span id="listing-count">{{ listing_count }}</span> listing{{ listing_count|pluralize }}
+                    {% if filters.q %}for “{{ filters.q }}”{% endif %}
                 </strong>
                 <div class="toolbar-actions">
-                    <form id="sort-form">
-                        {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
-                        {% if request.GET.kind %}<input type="hidden" name="kind" value="{{ request.GET.kind }}">{% endif %}
-                        {% if request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %}
-                        {% if request.GET.condition %}<input type="hidden" name="condition" value="{{ request.GET.condition }}">{% endif %}
-                        {% if request.GET.min_price %}<input type="hidden" name="min_price" value="{{ request.GET.min_price }}">{% endif %}
-                        {% if request.GET.max_price %}<input type="hidden" name="max_price" value="{{ request.GET.max_price }}">{% endif %}
-                        <label for="sort-select" class="sr-only">Sort by</label>
-                        <select id="sort-select" name="sort"
-                                hx-get="{% url 'home' %}"
-                                hx-trigger="change"
-                                hx-target="#listing-grid"
-                                hx-include="#sort-form"
-                                hx-push-url="true">
-                            <option value="newest" {% if request.GET.sort == 'newest' or not request.GET.sort %}selected{% endif %}>Newest First</option>
-                            <option value="price-low" {% if request.GET.sort == 'price-low' %}selected{% endif %}>Price: Low to High</option>
-                            <option value="price-high" {% if request.GET.sort == 'price-high' %}selected{% endif %}>Price: High to Low</option>
-                        </select>
-                    </form>
+                    <label for="sort-select" class="sr-only">Sort by</label>
+                    <select id="sort-select" name="sort" form="filters-form"
+                            hx-get="{% if category_slug %}{% url 'category' category_slug %}{% else %}{% url 'home' %}{% endif %}"
+                            hx-trigger="change" hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
+                        {% if filters.q %}<option value="relevance" {% if filters.sort == 'relevance' %}selected{% endif %}>Best match</option>{% endif %}
+                        {% for value, label in sorts.items %}
+                        <option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
             </div>
 
-            <div id="listing-grid">
+            <div id="listing-grid" aria-live="polite">
                 {% include "listings/partials/listing_grid.html" %}
             </div>
         </section>
     </div>
+    {% endif %}
 </main>
 {% endblock %}

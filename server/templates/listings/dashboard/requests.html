@@ -1,0 +1,32 @@
+{% extends "listings/dashboard/base.html" %}
+{% block dash_title %}Orders &amp; requests{% endblock %}
+{% block dash_content %}
+<div class="admin-topbar"><div><h1>Request monitoring</h1><p>All COD orders, exchange and donation requests.</p></div></div>
+<form class="admin-filter-bar" method="get">
+    <select class="rf-input" name="kind" onchange="this.form.submit()" aria-label="Type">
+        <option value="">All types</option>
+        {% for value, label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select class="rf-input" name="status" onchange="this.form.submit()" aria-label="Status">
+        <option value="">All statuses</option>
+        {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+</form>
+<div class="admin-listing-table"><table>
+    <thead><tr><th>#</th><th>Listing</th><th>Seller</th><th>Requester</th><th>Status</th><th>Payment</th><th>Created</th></tr></thead>
+    <tbody>
+    {% for r in page_obj %}
+    <tr>
+        <td><a href="{% url 'request-detail' r.pk %}">{{ r.pk }}</a></td>
+        <td><a href="{% url 'listing-detail' r.listing_id %}">{{ r.listing.title|truncatechars:32 }}</a></td>
+        <td>{{ r.listing.owner.get_display_name }}</td>
+        <td>{{ r.requester.get_display_name }}</td>
+        <td><span class="req-status status-{{ r.status }}">{{ r.status_label }}</span></td>
+        <td>{% if r.is_order %}COD · {{ r.get_payment_status_display }}{% else %}—{% endif %}</td>
+        <td>{{ r.created_at|date:"j M Y" }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="7" class="muted">No requests found.</td></tr>{% endfor %}
+    </tbody>
+</table></div>
+{% include "listings/dashboard/_pagination.html" %}
+{% endblock %}

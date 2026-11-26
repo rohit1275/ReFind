@@ -1,8 +1,7 @@
-<button class="favorite-button {% if saved %}saved{% endif %}"
-        type="button"
+<button class="favorite-button{% if saved %} saved{% endif %}" type="button"
+        aria-pressed="{% if saved %}true{% else %}false{% endif %}"
         aria-label="{% if saved %}Remove from{% else %}Add to{% endif %} wishlist"
-        hx-post="{% url 'toggle-wishlist' listing.id %}"
-        hx-swap="outerHTML"
-        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+        hx-post="{% url 'toggle-wishlist' listing.id %}" hx-vals='{"variant": "card"}' hx-swap="outerHTML">
     <i data-lucide="heart"></i>
 </button>
+{% if oob_count %}<span class="icon-count" id="nav-wishlist" hx-swap-oob="true"{% if not wishlist_count %} hidden{% endif %}>{{ wishlist_count }}</span>{% endif %}

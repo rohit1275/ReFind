@@ -1,38 +1,45 @@
-<article class="listing-card" data-listing-id="{{ listing.id }}">
+{# Listing card. Expects `listing` (annotated via with_card_data) and `saved_ids`. #}
+<article class="listing-card{% if not listing.is_available %} is-unavailable{% endif %}" data-listing-id="{{ listing.id }}">
     <div class="listing-image">
         <a href="{% url 'listing-detail' listing.id %}" tabindex="-1" aria-hidden="true">
-            <img src="{{ listing.image_url }}" alt="{{ listing.title }}" loading="lazy">
+            <img src="{{ listing.card_image_url }}"
+                 srcset="{{ listing.card_image_url }} 1x, {{ listing.card_image_url_2x }} 2x"
+                 width="480" height="360" alt="{{ listing.title }}" loading="lazy" decoding="async"
+                 {% if listing.uses_remote_image and listing.image_credit %}title="Photo by {{ listing.image_credit }} on Unsplash"{% endif %}
+                 onerror="this.onerror=null;this.removeAttribute('srcset');this.src='/static/img/listing-placeholder.svg'">
         </a>
-        <span class="listing-kind {{ listing.kind }}" aria-label="{{ listing.kind_label }}">{{ listing.kind_label }}</span>
+        <span class="listing-kind {{ listing.kind }}">{{ listing.kind_label }}</span>
+        {% if listing.status == 'reserved' %}<span class="listing-flag reserved">Reserved</span>
+        {% elif listing.is_demo %}<span class="listing-flag demo" title="Demonstration listing created for development">Demo</span>{% endif %}
         {% if user.is_authenticated %}
             {% if listing.id in saved_ids %}
-                {% include "listings/partials/wishlist_button.html" with listing=listing saved=True %}
+                {% include "listings/partials/wishlist_button.html" with saved=True %}
             {% else %}
-                {% include "listings/partials/wishlist_button.html" with listing=listing saved=False %}
+                {% include "listings/partials/wishlist_button.html" with saved=False %}
             {% endif %}
         {% else %}
-        <a class="favorite-button" href="{% url 'auth' %}?screen=login" aria-label="Sign in to save">
+        <a class="favorite-button" href="{% url 'auth' %}?screen=login&next={% url 'listing-detail' listing.id %}" aria-label="Sign in to save">
             <i data-lucide="heart"></i>
         </a>
         {% endif %}
     </div>
     <div class="listing-body">
-        <h3>
-            <a class="listing-title-link" href="{% url 'listing-detail' listing.id %}">{{ listing.title }}</a>
-        </h3>
+        <p class="listing-cat">{{ listing.get_category_display }}</p>
+        <h3><a class="listing-title-link" href="{% url 'listing-detail' listing.id %}">{{ listing.title }}</a></h3>
         <div class="listing-price">
-            <strong>{{ listing.price_label }}</strong>
+            <strong class="price-{{ listing.kind }}">{{ listing.price_label }}</strong>
             <span class="condition-badge cond-{{ listing.condition }}">{{ listing.get_condition_display }}</span>
         </div>
-        <div class="seller-row">
+        <a class="seller-row" href="{% url 'seller-profile' listing.owner_id %}">
+            {% if listing.owner.avatar %}
+            <img class="seller-avatar" src="{{ listing.owner.avatar_url }}" alt="" width="26" height="26" loading="lazy">
+            {% else %}
             <span class="seller-avatar" aria-hidden="true">{{ listing.seller_initial }}</span>
-            <div class="seller-info">
+            {% endif %}
+            <span class="seller-info">
                 <strong>{{ listing.seller }}</strong>
-                <span>
-                    <i data-lucide="star" aria-hidden="true"></i>
-                    {{ listing.rating }}
-                </span>
-            </div>
-        </div>
+                <span><i data-lucide="star" aria-hidden="true"></i> {{ listing.rating }}</span>
+            </span>
+        </a>
     </div>
 </article>

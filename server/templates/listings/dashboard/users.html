@@ -1,0 +1,45 @@
+{% extends "listings/dashboard/base.html" %}
+{% block dash_title %}Users{% endblock %}
+{% block dash_content %}
+<div class="admin-topbar"><div><h1>User management</h1><p>Verify, suspend or reactivate student accounts.</p></div></div>
+<form class="admin-filter-bar" method="get">
+    <input class="rf-input" name="q" value="{{ q }}" placeholder="Search name or email" aria-label="Search users">
+    <select class="rf-input" name="status" onchange="this.form.submit()" aria-label="Filter">
+        <option value="">All users</option>
+        <option value="unverified" {% if status == 'unverified' %}selected{% endif %}>Unverified</option>
+        <option value="suspended" {% if status == 'suspended' %}selected{% endif %}>Suspended</option>
+        <option value="staff" {% if status == 'staff' %}selected{% endif %}>Administrators</option>
+        <option value="demo" {% if status == 'demo' %}selected{% endif %}>Demo accounts</option>
+    </select>
+    <button class="btn-small-primary" type="submit">Filter</button>
+</form>
+<div class="admin-listing-table"><table>
+    <thead><tr><th>User</th><th>Joined</th><th>Listings</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for u in page_obj %}
+    <tr>
+        <td><a href="{% url 'seller-profile' u.pk %}"><strong>{{ u.get_display_name }}</strong></a><br><small class="muted">{{ u.email }}</small></td>
+        <td>{{ u.date_joined|date:"j M Y" }}</td>
+        <td>{{ u.listing_total }}</td>
+        <td>
+            {% if not u.is_active %}<span class="ubadge suspended">Suspended</span>{% endif %}
+            {% if u.campus_verified %}<span class="ubadge verified">Verified</span>{% else %}<span class="ubadge">Unverified</span>{% endif %}
+            {% if u.is_moderator %}<span class="ubadge featured">Admin</span>{% endif %}
+            {% if u.is_demo %}<span class="ubadge demo">Demo</span>{% endif %}
+        </td>
+        <td class="admin-row-actions">
+            <form method="post" action="{% url 'dashboard-action' %}">{% csrf_token %}
+                <input type="hidden" name="target_id" value="{{ u.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+                {% if not u.campus_verified %}<button class="btn-tiny-outline" name="action" value="verify_user">Verify</button>{% endif %}
+                {% if not u.is_moderator %}
+                {% if u.is_active %}<button class="btn-tiny-danger" name="action" value="suspend_user" data-confirm="Suspend this user?">Suspend</button>
+                {% else %}<button class="btn-tiny-primary" name="action" value="activate_user">Reactivate</button>{% endif %}
+                {% endif %}
+            </form>
+        </td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="muted">No users found.</td></tr>{% endfor %}
+    </tbody>
+</table></div>
+{% include "listings/dashboard/_pagination.html" %}
+{% endblock %}

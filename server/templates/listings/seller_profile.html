@@ -1,0 +1,48 @@
+{% extends "listings/layouts/main_layout.html" %}
+{% load refind_tags %}
+{% block title %}{{ seller.get_display_name }} · ReFind{% endblock %}
+{% block content %}
+<main class="form-shell seller-shell">
+    <section class="seller-hero">
+        <div class="seller-hero-avatar">
+            {% if seller.avatar %}<img src="{{ seller.avatar|img:'avatar_lg' }}" alt="" width="96" height="96">
+            {% else %}<span>{{ seller.avatar_initials|default:"U" }}</span>{% endif %}
+        </div>
+        <div class="seller-hero-info">
+            <h1>{{ seller.get_display_name }}
+                {% if seller.campus_verified and not seller.is_demo %}<span class="verified-tag" title="Email address verified"><i data-lucide="badge-check"></i> Verified email</span>{% endif %}
+                {% if seller.is_demo %}<span class="demo-tag">Demo account</span>{% endif %}
+            </h1>
+            <p class="muted">Member since {{ seller.date_joined|date:"F Y" }}</p>
+            {% if seller.bio %}<p class="seller-bio">{{ seller.bio }}</p>{% endif %}
+            <div class="seller-stats">
+                <div><strong>{% if avg_rating %}{{ avg_rating }}{% else %}–{% endif %}</strong><span>{% if avg_rating %}{% for filled in avg_rating|stars %}<i data-lucide="star" class="{% if filled %}star-filled{% endif %}"></i>{% endfor %}{% else %}No rating yet{% endif %}</span></div>
+                <div><strong>{{ review_count }}</strong><span>Review{{ review_count|pluralize }}</span></div>
+                <div><strong>{{ listings|length }}</strong><span>Active listing{{ listings|length|pluralize }}</span></div>
+                <div><strong>{{ completed_count }}</strong><span>Completed handover{{ completed_count|pluralize }}</span></div>
+            </div>
+        </div>
+        {% if is_self %}<a class="btn-outline" href="{% url 'profile' %}"><i data-lucide="pencil"></i> Edit profile</a>{% endif %}
+    </section>
+
+    <section class="market-section">
+        <div class="section-head"><div><h2>Listings</h2><p>Available and reserved items from {{ seller.get_display_name }}</p></div></div>
+        {% if listings %}
+        <div class="listing-grid">
+            {% for listing in listings %}{% include "listings/partials/listing_card.html" %}{% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state"><i data-lucide="package-open"></i><p>No active listings right now.</p></div>
+        {% endif %}
+    </section>
+
+    <section class="reviews-section" id="reviews">
+        <div class="section-head"><div><h2>Reviews</h2><p>Left by students after completed handovers</p></div></div>
+        {% if reviews %}
+        <div class="reviews-grid">{% for review in reviews %}{% include "listings/partials/review_card.html" %}{% endfor %}</div>
+        {% else %}
+        <div class="empty-state"><i data-lucide="star"></i><p>No reviews yet. Reviews appear only after a completed handover.</p></div>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

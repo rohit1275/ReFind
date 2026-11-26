@@ -1,0 +1,64 @@
+{% extends "listings/layouts/main_layout.html" %}
+{% load humanize %}
+{% block title %}{{ req.get_kind_label }} #{{ req.pk }} · ReFind{% endblock %}
+{% block content %}
+<main class="form-shell">
+    <a class="back-link" href="{% if req.is_order %}{% if is_seller %}{% url 'my-sales' %}{% else %}{% url 'my-purchases' %}{% endif %}{% else %}{% url 'requests-dashboard' %}?tab={% if is_seller %}received{% else %}sent{% endif %}{% endif %}">
+        <i data-lucide="arrow-left"></i> Back to {% if req.is_order %}{% if is_seller %}My Sales{% else %}My Purchases{% endif %}{% else %}requests{% endif %}
+    </a>
+
+    {% if just_placed %}
+    <div class="order-confirmation">
+        <i data-lucide="party-popper"></i>
+        <div>
+            <h2>Order placed — #{{ req.pk }}</h2>
+            <p>{{ req.listing.seller }} will review your order. The status below updates once they confirm.
+               Pay the seller in cash during the agreed in-person handover.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="page-heading">
+        <p class="eyebrow">{{ req.get_kind_label }} #{{ req.pk }} · placed {{ req.created_at|date:"j M Y, g:i A" }}</p>
+        <h1>{{ req.listing.title }}</h1>
+    </div>
+
+    <div class="request-detail-grid">
+        {# Polls every 15 s so both parties see status changes without reloading. #}
+        <div id="request-status" hx-get="{% url 'request-detail' req.pk %}" hx-trigger="every 15s [refindStatusIdle()]" hx-swap="innerHTML">
+            {% include "listings/partials/request_status.html" %}
+        </div>
+
+        <aside class="order-summary">
+            <a href="{% url 'listing-detail' req.listing.pk %}">
+                <img src="{{ req.listing.card_image_url }}" alt="{{ req.listing.title }}" width="480" height="360">
+            </a>
+            <div class="order-summary-body">
+                <h2><a href="{% url 'listing-detail' req.listing.pk %}">{{ req.listing.title }}</a></h2>
+                <p class="muted">{{ req.listing.get_category_display }} · {{ req.listing.get_condition_display }}</p>
+                <dl>
+                    {% if req.is_order %}
+                    <div><dt>Price</dt><dd>₹{{ req.agreed_price|floatformat:0|intcomma }}</dd></div>
+                    <div><dt>Payment method</dt><dd>{{ req.get_payment_method_display }}</dd></div>
+                    {% else %}
+                    <div><dt>Type</dt><dd>{{ req.listing.kind_label }}</dd></div>
+                    {% endif %}
+                    <div><dt>{% if is_seller %}Buyer{% else %}Seller{% endif %}</dt>
+                        <dd>{% if is_seller %}<a href="{% url 'seller-profile' req.requester_id %}">{{ req.requester.get_display_name }}</a>
+                            {% else %}<a href="{% url 'seller-profile' req.listing.owner_id %}">{{ req.listing.seller }}</a>{% endif %}</dd></div>
+                    {% if is_seller and req.requester.hostel %}<div><dt>Buyer hostel</dt><dd>{{ req.requester.hostel }}</dd></div>{% endif %}
+                    {% if req.status == 'accepted' or req.status == 'ready' %}
+                        {% if is_seller and req.requester.phone %}<div><dt>Buyer phone</dt><dd>{{ req.requester.phone }}</dd></div>{% endif %}
+                        {% if is_buyer and req.listing.owner.phone %}<div><dt>Seller phone</dt><dd>{{ req.listing.owner.phone }}</dd></div>{% endif %}
+                    {% endif %}
+                </dl>
+                {% if is_seller %}
+                <a class="btn-outline" href="{% url 'message-thread' req.listing.pk req.requester_id %}"><i data-lucide="message-square"></i> Message buyer</a>
+                {% elif is_buyer %}
+                <a class="btn-outline" href="{% url 'start-conversation' req.listing.pk %}"><i data-lucide="message-square"></i> Contact seller</a>
+                {% endif %}
+            </div>
+        </aside>
+    </div>
+</main>
+{% endblock %}

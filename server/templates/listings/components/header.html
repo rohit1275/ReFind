@@ -2,48 +2,52 @@
     {% include "listings/components/brand.html" %}
     <span class="marketplace-label" aria-hidden="true">Campus Marketplace</span>
 
+    {% with url_name=request.resolver_match.url_name %}
     <nav class="main-nav" aria-label="Main navigation">
-        <a class="nav-link{% if request.resolver_match.url_name == 'home' and not request.GET.kind and not request.GET.category %} active{% endif %}"
-           href="{% url 'home' %}">
+        <a title="Home" class="nav-link{% if url_name == 'home' and not request.GET %} active" aria-current="page{% endif %}" href="{% url 'home' %}">
             <i data-lucide="home"></i><span>Home</span>
         </a>
-        <a class="nav-link{% if request.resolver_match.url_name == 'home' and request.GET.kind != 'exchange' and request.GET.kind != 'donation' and request.GET.kind != 'donate' and request.GET.category %} active{% endif %}"
-           href="{% url 'home' %}">
-            <i data-lucide="layout-grid"></i><span>Listings</span>
+        <a title="Browse" class="nav-link{% if url_name == 'category' or url_name == 'home' and request.GET and request.GET.kind != 'exchange' and request.GET.kind != 'donate' %} active" aria-current="page{% endif %}"
+           href="{% url 'home' %}?sort=newest">
+            <i data-lucide="layout-grid"></i><span>Browse</span>
         </a>
-        <a class="nav-link{% if request.GET.kind == 'exchange' %} active{% endif %}"
-           href="{% url 'home' %}?kind=exchange">
+        <a title="Exchange" class="nav-link{% if request.GET.kind == 'exchange' %} active" aria-current="page{% endif %}" href="{% url 'home' %}?kind=exchange">
             <i data-lucide="repeat-2"></i><span>Exchange</span>
         </a>
-        <a class="nav-link{% if request.GET.kind == 'donation' or request.GET.kind == 'donate' %} active{% endif %}"
-           href="{% url 'home' %}?kind=donation">
-            <i data-lucide="heart"></i><span>Donate</span>
+        <a title="Free" class="nav-link{% if request.GET.kind == 'donate' %} active" aria-current="page{% endif %}" href="{% url 'home' %}?kind=donate">
+            <i data-lucide="gift"></i><span>Free</span>
         </a>
         {% if user.is_authenticated %}
-        <a class="nav-link{% if request.resolver_match.url_name == 'inbox' or request.resolver_match.url_name == 'message-thread' %} active{% endif %}"
-           href="{% url 'inbox' %}">
+        <a title="Messages" class="nav-link{% if url_name == 'inbox' or url_name == 'message-thread' %} active" aria-current="page{% endif %}" href="{% url 'inbox' %}">
             <i data-lucide="message-square"></i><span>Messages</span>
-            {% if unread_messages > 0 %}<b class="badge">{{ unread_messages }}</b>{% endif %}
+            <b class="badge" id="nav-unread"{% if not unread_messages %} hidden{% endif %}>{{ unread_messages }}</b>
         </a>
         {% endif %}
     </nav>
+    {% endwith %}
 
     <div class="header-actions">
-        <button type="button" class="icon-button theme-toggle" id="theme-toggle"
-                aria-label="Toggle dark mode" title="Toggle theme">
+        <button type="button" class="icon-button theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
             <i data-lucide="moon" class="theme-icon-moon"></i>
             <i data-lucide="sun" class="theme-icon-sun"></i>
         </button>
         {% if user.is_authenticated %}
-        <a class="icon-button{% if request.resolver_match.url_name == 'requests-dashboard' %} active-icon{% endif %}"
-           href="{% url 'requests-dashboard' %}" aria-label="Requests">
-            <i data-lucide="bell"></i>
-            {% if pending_received > 0 %}<span class="notification-dot" aria-label="{{ pending_received }} pending requests"></span>{% endif %}
+        <a class="icon-button hide-sm" href="{% url 'wishlist' %}" aria-label="Wishlist" title="Wishlist">
+            <i data-lucide="heart"></i>
+            <span class="icon-count" id="nav-wishlist"{% if not wishlist_count %} hidden{% endif %}>{{ wishlist_count }}</span>
         </a>
+        <a class="icon-button{% if request.resolver_match.url_name == 'requests-dashboard' %} active-icon{% endif %}"
+           href="{% url 'requests-dashboard' %}{% if pending_received %}?tab=sales&status=pending{% endif %}"
+           aria-label="Orders and requests" title="Orders & requests">
+            <i data-lucide="bell"></i>
+            <span class="icon-count" id="nav-pending"{% if not pending_received %} hidden{% endif %}>{{ pending_received }}</span>
+        </a>
+        {# Polls badge counts every 30 s (HTMX polling, not WebSockets). #}
+        <span hidden hx-get="{% url 'nav-badges' %}" hx-trigger="every 30s, wishlistChanged from:body" hx-swap="none"></span>
         <div class="profile-dropdown-wrapper">
             <button class="profile-button" type="button" aria-expanded="false" aria-haspopup="true" id="profile-btn">
                 {% if user.avatar %}
-                <img class="profile-avatar" src="{{ user.avatar.url }}" alt="{{ user.get_display_name }}">
+                <img class="profile-avatar" src="{{ user.avatar_url }}" alt="" width="32" height="32">
                 {% else %}
                 <span class="profile-avatar">{{ user.avatar_initials|default:"U" }}</span>
                 {% endif %}
@@ -54,17 +58,24 @@
                 <div class="dropdown-header">
                     <strong>{{ user.get_display_name }}</strong>
                     <small>{{ user.email }}</small>
+                    {% if not user.can_transact %}<a class="verify-chip" href="{% url 'verify-pending' %}">Verify email</a>{% endif %}
                 </div>
                 <div class="dropdown-links">
-                    <a href="{% url 'profile' %}"><i data-lucide="user-round"></i> My Profile</a>
+                    <a href="{% url 'seller-profile' user.pk %}"><i data-lucide="store"></i> My Public Profile</a>
+                    <a href="{% url 'profile' %}"><i data-lucide="user-round"></i> Edit Profile</a>
                     <a href="{% url 'my-listings' %}"><i data-lucide="package"></i> My Listings</a>
+                    <a href="{% url 'my-purchases' %}"><i data-lucide="shopping-bag"></i> My Purchases</a>
+                    <a href="{% url 'my-sales' %}"><i data-lucide="banknote"></i> My Sales</a>
+                    <a href="{% url 'requests-dashboard' %}?tab=received"><i data-lucide="repeat-2"></i> Exchange &amp; Donation</a>
                     <a href="{% url 'wishlist' %}"><i data-lucide="heart"></i> Wishlist</a>
-                    <a href="{% url 'requests-dashboard' %}"><i data-lucide="repeat-2"></i> Requests</a>
-                    {% if user.is_staff or user.role == 'admin' %}
-                    <a href="{% url 'admin-dashboard' %}"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+                    {% if user.is_moderator %}
+                    <a href="{% url 'admin-dashboard' %}"><i data-lucide="layout-dashboard"></i> Admin Dashboard</a>
                     {% endif %}
                     <div class="dropdown-divider"></div>
-                    <a href="{% url 'logout' %}" class="logout-link"><i data-lucide="log-out"></i> Log out</a>
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="logout-link"><i data-lucide="log-out"></i> Log out</button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -79,3 +90,10 @@
         {% include "listings/components/mobile_nav.html" %}
     </div>
 </header>
+{% if user.is_authenticated and not user.can_transact %}
+<div class="verify-banner" role="status">
+    <i data-lucide="mail-warning"></i>
+    <span>Verify <strong>{{ user.email }}</strong> to list items, place orders and message sellers.</span>
+    <a href="{% url 'verify-pending' %}">Verify now</a>
+</div>
+{% endif %}

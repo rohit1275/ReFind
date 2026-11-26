@@ -2,120 +2,65 @@
 {% block title %}Messages · ReFind{% endblock %}
 
 {% block content %}
-
 <main class="inbox-shell">
-    <div class="inbox-layout">
-
-        <!-- Conversation list -->
+    <div class="inbox-layout{% if listing %} has-thread{% endif %}">
         <aside class="conversation-list" aria-label="Conversations">
             <div class="inbox-header">
                 <h1>Messages</h1>
-                <p class="inbox-sub">Your conversations on ReFind.</p>
+                <p class="inbox-sub">Conversations about listings. Updates every 15 seconds.</p>
             </div>
-
-            {% if conversations %}
-            <ul class="conv-list" role="list">
-                {% for conv in conversations %}
-                <li class="conv-item {% if listing and listing.id == conv.listing.id and partner and partner.id == conv.partner.id %}active{% endif %}"
-                    role="listitem">
-                    <a href="{% url 'message-thread' conv.listing.id conv.partner.id %}" class="conv-link">
-                        <div class="conv-avatar">
-                            {% if conv.partner.avatar %}
-                            <img src="{{ conv.partner.avatar.url }}" alt="{{ conv.partner.get_display_name }}">
-                            {% else %}
-                            <span>{{ conv.partner.avatar_initials|default:"U" }}</span>
-                            {% endif %}
-                            {% if conv.unread > 0 %}
-                            <span class="conv-unread-dot" aria-label="{{ conv.unread }} unread"></span>
-                            {% endif %}
-                        </div>
-                        <div class="conv-info">
-                            <div class="conv-name-row">
-                                <strong>{{ conv.partner.get_display_name }}</strong>
-                                <time class="conv-time">{{ conv.last_message.sent_at|timesince }} ago</time>
-                            </div>
-                            <span class="conv-listing">{{ conv.listing.title|truncatechars:30 }}</span>
-                            <p class="conv-preview">{{ conv.last_message.body|truncatechars:50 }}</p>
-                        </div>
-                        {% if conv.unread > 0 %}
-                        <span class="conv-badge" aria-label="{{ conv.unread }} unread messages">{{ conv.unread }}</span>
-                        {% endif %}
-                    </a>
-                </li>
-                {% endfor %}
-            </ul>
-            {% else %}
-            <div class="empty-state-inbox">
-                <i data-lucide="message-square-off"></i>
-                <p>No conversations yet.</p>
-                <a class="btn-primary" href="{% url 'home' %}">Browse listings</a>
+            {# Conversation list refreshes via HTMX polling (no WebSockets). #}
+            <div id="conversation-list"
+                 hx-get="{% if listing %}{% url 'message-thread' listing.id partner.id %}{% else %}{% url 'inbox' %}{% endif %}?partial=list"
+                 hx-trigger="every 15s" hx-swap="innerHTML">
+                {% include "listings/partials/conversation_list.html" %}
             </div>
-            {% endif %}
         </aside>
 
-        <!-- Thread panel -->
         <section class="thread-panel" aria-label="Message thread">
             {% if listing and partner %}
             <div class="thread-header">
-                <div class="thread-partner">
+                <a class="thread-back" href="{% url 'inbox' %}" aria-label="Back to conversations"><i data-lucide="arrow-left"></i></a>
+                <a class="thread-partner" href="{% url 'seller-profile' partner.id %}">
                     <div class="conv-avatar">
-                        {% if partner.avatar %}
-                        <img src="{{ partner.avatar.url }}" alt="{{ partner.get_display_name }}">
-                        {% else %}
-                        <span>{{ partner.avatar_initials|default:"U" }}</span>
-                        {% endif %}
+                        {% if partner.avatar %}<img src="{{ partner.avatar_url }}" alt="" width="40" height="40">
+                        {% else %}<span>{{ partner.avatar_initials|default:"U" }}</span>{% endif %}
                     </div>
                     <div>
                         <strong>{{ partner.get_display_name }}</strong>
-                        <span class="partner-role">Campus member</span>
+                        <span class="partner-role">{% if listing.owner_id == partner.id %}Seller{% else %}Interested student{% endif %}</span>
                     </div>
-                </div>
-                <div class="thread-listing-ref">
-                    <a href="{% url 'listing-detail' listing.id %}" class="thread-listing-link">
-                        <img src="{{ listing.image_url }}" alt="{{ listing.title }}" class="thread-listing-img">
-                        <div>
-                            <span class="thread-listing-title">{{ listing.title }}</span>
-                            <span class="thread-listing-price">{{ listing.price_label }}</span>
-                        </div>
-                        <i data-lucide="external-link"></i>
-                    </a>
-                </div>
+                </a>
+                <a href="{% url 'listing-detail' listing.id %}" class="thread-listing-link">
+                    <img src="{{ listing.card_image_url }}" alt="" class="thread-listing-img" width="48" height="36">
+                    <div>
+                        <span class="thread-listing-title">{{ listing.title|truncatechars:40 }}</span>
+                        <span class="thread-listing-price">{{ listing.price_label }} · {{ listing.get_status_display }}</span>
+                    </div>
+                </a>
             </div>
 
-            <div class="thread-messages" id="thread-messages" aria-live="polite">
-                {% if thread %}
-                {% for msg in thread %}
-                <div class="message-bubble {% if msg.sender_id == user.id %}mine{% endif %}">
-                    <p>{{ msg.body|linebreaksbr }}</p>
-                    <time class="msg-time" datetime="{{ msg.sent_at|date:'c' }}">{{ msg.sent_at|date:"g:i A" }}</time>
-                </div>
-                {% endfor %}
-                {% else %}
-                <div class="thread-empty">
-                    <i data-lucide="message-square"></i>
-                    <p>Start the conversation</p>
-                </div>
-                {% endif %}
+            <div class="thread-messages" id="thread-messages" aria-live="polite"
+                 hx-get="{% url 'thread-messages' listing.id partner.id %}" hx-trigger="every 5s" hx-swap="innerHTML">
+                {% include "listings/partials/thread_messages.html" %}
             </div>
 
-            <form class="message-compose"
-                  method="post"
-                  action="{% url 'send-message' listing.id partner.id %}"
-                  id="message-form">
+            <form class="message-compose" method="post" action="{% url 'send-message' listing.id partner.id %}" id="message-form"
+                  hx-post="{% url 'send-message' listing.id partner.id %}" hx-target="#thread-messages" hx-swap="innerHTML"
+                  hx-on::after-request="if(event.detail.successful) this.reset()">
                 {% csrf_token %}
                 <div class="compose-input-row">
+                    <label for="{{ message_form.body.id_for_label }}" class="sr-only">Message</label>
                     {{ message_form.body }}
-                    <button class="btn-send" type="submit" aria-label="Send message">
-                        <i data-lucide="send"></i>
-                    </button>
+                    <button class="btn-send" type="submit" aria-label="Send message"><i data-lucide="send"></i></button>
                 </div>
+                <small class="compose-hint">Enter to send · Shift+Enter for a new line. Never share passwords or payment details.</small>
             </form>
-
             {% else %}
             <div class="thread-placeholder">
                 <i data-lucide="message-square"></i>
                 <h2>Your Messages</h2>
-                <p>Select a conversation from the left to read and reply to messages.</p>
+                <p>Select a conversation, or open a listing and choose “Message Seller” to start one.</p>
             </div>
             {% endif %}
         </section>

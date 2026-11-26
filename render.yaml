@@ -1,0 +1,30 @@
+# Render Blueprint for ReFind. Secrets (POSTGRES_URI, CLOUDINARY_URI, SECRET_KEY,
+# EMAIL_*) are entered in the Render dashboard — never committed.
+services:
+  - type: web
+    name: refind
+    runtime: python
+    buildCommand: ./build.sh
+    startCommand: gunicorn refind.wsgi:application --chdir server --bind 0.0.0.0:$PORT --workers 3 --timeout 60 --access-logfile -
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: POSTGRES_URI
+        sync: false
+      - key: CLOUDINARY_URI
+        sync: false
+      - key: ALLOWED_CAMPUS_EMAIL_DOMAIN
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false

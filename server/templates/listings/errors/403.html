@@ -1,12 +1,9 @@
 {% extends "listings/layouts/main_layout.html" %}
 {% block title %}Access denied · ReFind{% endblock %}
 {% block content %}
-<main class="error-shell">
-    <div>
-        <p class="eyebrow">403</p>
-        <h1>Access denied</h1>
-        <p>You don't have permission to view this page.</p>
-        <a class="btn-primary" href="{% url 'home' %}">Back to marketplace</a>
-    </div>
-</main>
+<main class="error-shell"><div>
+    <p class="eyebrow">403</p><h1>You don't have access to this page</h1>
+    <p>If you think this is a mistake, sign in with the right account or contact the ReFind team.</p>
+    <a class="btn-primary" href="{% url 'home' %}">Back to marketplace</a>
+</div></main>
 {% endblock %}

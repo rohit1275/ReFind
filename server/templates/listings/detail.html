@@ -1,257 +1,224 @@
 {% extends "listings/layouts/main_layout.html" %}
+{% load refind_tags %}
 {% block title %}{{ listing.title }} · ReFind{% endblock %}
+{% block meta_description %}{{ listing.description|truncatechars:150 }}{% endblock %}
 
 {% block content %}
-
 <main class="detail-shell">
-    <a class="back-link" href="{% url 'home' %}">
-        <i data-lucide="arrow-left"></i> Back to listings
-    </a>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'home' %}">Marketplace</a> <i data-lucide="chevron-right"></i>
+        <a href="{% url 'category' listing.category %}">{{ listing.get_category_display }}</a> <i data-lucide="chevron-right"></i>
+        <span aria-current="page">{{ listing.title|truncatechars:40 }}</span>
+    </nav>
+
+    {% if listing.is_removed %}
+    <div class="notice notice-danger"><i data-lucide="shield-alert"></i> This listing was removed by a moderator and is hidden from the marketplace.</div>
+    {% endif %}
+    {% if listing.is_demo %}
+    <div class="notice notice-info"><i data-lucide="info"></i> Demonstration listing created for development. The seller is a demo account{% if listing.uses_remote_image %} and the photo is a free stock image of a similar item, not the actual product{% else %} and the image is an original illustration{% endif %}.</div>
+    {% endif %}
 
     <div class="detail-grid">
-        <!-- Image gallery -->
-        <div class="detail-gallery">
-            <div class="gallery-main" id="gallery-main">
-                <img id="main-img"
-                     src="{{ listing.image_url }}"
-                     alt="{{ listing.title }}">
+        <div class="detail-gallery" data-gallery>
+            <div class="gallery-main">
+                {% if gallery %}
+                <img id="main-img" src="{{ gallery.0.0 }}" alt="{{ listing.title }}" width="1200" height="900" decoding="async"
+                     onerror="this.onerror=null;this.src='/static/img/listing-placeholder.svg'">
+                {% else %}
+                <img id="main-img" src="{{ listing.card_image_url }}" alt="No photo available" width="1200" height="900">
+                {% endif %}
                 <span class="detail-kind-badge kind-{{ listing.kind }}">{{ listing.kind_label }}</span>
+                {% if gallery|length > 1 %}
+                <button type="button" class="gallery-nav prev" data-gallery-step="-1" aria-label="Previous photo"><i data-lucide="chevron-left"></i></button>
+                <button type="button" class="gallery-nav next" data-gallery-step="1" aria-label="Next photo"><i data-lucide="chevron-right"></i></button>
+                {% endif %}
                 {% if not listing.is_available %}
-                <div class="sold-overlay">
-                    <span>{{ listing.get_status_display }}</span>
-                </div>
+                <div class="sold-overlay"><span>{{ listing.get_status_display }}</span></div>
                 {% endif %}
             </div>
-            {% if images|length > 1 %}
-            <div class="gallery-thumbs" role="list">
-                {% for img in images %}
-                <button class="thumb-btn {% if forloop.first %}active{% endif %}"
-                        type="button"
-                        role="listitem"
-                        aria-label="Image {{ forloop.counter }}"
-                        onclick="switchImage(this, '{{ img.url }}')">
-                    <img src="{{ img.url }}" alt="Image {{ forloop.counter }}">
+            {% if listing.uses_remote_image and listing.image_credit %}
+            <p class="photo-credit"><i data-lucide="camera"></i>
+                {% if listing.image_provider == 'unsplash' %}
+                Photo by <a href="{{ listing.image_source_url }}" target="_blank" rel="noopener noreferrer">{{ listing.image_credit }}</a>
+                on <a href="https://unsplash.com/?utm_source=refind&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">Unsplash</a>
+                {% elif listing.image_source_url %}<a href="{{ listing.image_source_url }}" target="_blank" rel="noopener noreferrer">{{ listing.image_credit }}</a>
+                {% else %}{{ listing.image_credit }}{% endif %}
+            </p>
+            {% endif %}
+            {% if gallery|length > 1 %}
+            <div class="gallery-thumbs">
+                {% for full, thumb in gallery %}
+                <button class="thumb-btn{% if forloop.first %} active{% endif %}" type="button"
+                        data-full="{{ full }}" aria-label="Show photo {{ forloop.counter }}">
+                    <img src="{{ thumb }}" alt="" width="160" height="120" loading="lazy">
                 </button>
                 {% endfor %}
             </div>
             {% endif %}
         </div>
 
-        <!-- Right: product info + actions -->
         <section class="detail-copy">
             <p class="detail-kicker">
-                <a href="{% url 'home' %}?category={{ listing.category }}">{{ listing.get_category_display }}</a>
-                &nbsp;·&nbsp; {{ listing.get_condition_display }}
-                &nbsp;·&nbsp; <time datetime="{{ listing.created_at|date:'Y-m-d' }}">{{ listing.created_at|date:"M j, Y" }}</time>
+                <a href="{% url 'category' listing.category %}"><i data-lucide="{{ listing.category|category_icon }}"></i> {{ listing.get_category_display }}</a>
+                · <span class="condition-badge cond-{{ listing.condition }}">{{ listing.get_condition_display }}</span>
+                · <time datetime="{{ listing.created_at|date:'c' }}">Listed {{ listing.created_at|timesince }} ago</time>
             </p>
 
             <h1>{{ listing.title }}</h1>
 
             <div class="detail-price-row">
-                <span class="detail-price">{{ listing.price_label }}</span>
-                {% if listing.listing_type == 'sell' and listing.price %}
-                <span class="condition-badge cond-{{ listing.condition }}">{{ listing.get_condition_display }}</span>
-                {% endif %}
+                <span class="detail-price price-{{ listing.kind }}">{{ listing.price_label }}</span>
+                <span class="req-status status-{{ listing.status }}">{{ listing.get_status_display }}</span>
             </div>
+            {% if listing.listing_type == 'sell' %}
+            <p class="pay-note"><i data-lucide="banknote"></i> Cash on Delivery — pay the seller in cash during the agreed in-person handover.</p>
+            {% elif listing.listing_type == 'donate' %}
+            <p class="pay-note donate"><i data-lucide="gift"></i> Free — this item is being donated. No payment involved.</p>
+            {% elif listing.wanted_item_text %}
+            <div class="exchange-note"><i data-lucide="repeat-2"></i><span>Looking for: <strong>{{ listing.wanted_item_text }}</strong></span></div>
+            {% endif %}
 
-            <!-- Seller card -->
-            <div class="detail-seller">
+            <a class="detail-seller" href="{% url 'seller-profile' listing.owner_id %}">
                 <div class="detail-seller-avatar">
-                    {% if listing.owner.avatar %}
-                    <img src="{{ listing.owner.avatar.url }}" alt="{{ listing.seller }}">
-                    {% else %}
-                    <span>{{ listing.seller_initial }}</span>
-                    {% endif %}
+                    {% if listing.owner.avatar %}<img src="{{ listing.owner.avatar_url }}" alt="" width="44" height="44">
+                    {% else %}<span>{{ listing.seller_initial }}</span>{% endif %}
                 </div>
                 <div class="detail-seller-info">
-                    <strong>{{ listing.seller }}</strong>
+                    <strong>{{ listing.seller }}{% if listing.owner.is_demo %} <em class="demo-tag">Demo account</em>{% endif %}</strong>
                     <span>
-                        {% if seller_avg %}
-                        <i data-lucide="star"></i> {{ seller_avg }} &nbsp;·&nbsp;
-                        {% endif %}
-                        Campus member
+                        {% if seller_avg %}<i data-lucide="star"></i> {{ seller_avg }} · {{ seller_review_count }} review{{ seller_review_count|pluralize }}
+                        {% else %}No reviews yet{% endif %}
+                        · Member since {{ listing.owner.date_joined|date:"M Y" }}
                     </span>
                 </div>
-                {% if seller_avg %}
-                <div class="detail-seller-stars" aria-label="Rating {{ seller_avg }} out of 5">
-                    {% for i in "12345" %}
-                    <i data-lucide="star" class="{% if forloop.counter <= seller_avg|floatformat:'0'|add:'0' %}star-filled{% endif %}"></i>
-                    {% endfor %}
-                </div>
-                {% endif %}
-            </div>
+                <i data-lucide="chevron-right" class="detail-seller-go"></i>
+            </a>
 
-            <!-- Description -->
-            <div class="detail-desc-block">
-                <p class="detail-description">{{ listing.description|linebreaksbr }}</p>
-                {% if listing.wanted_item_text %}
-                <div class="exchange-note">
-                    <i data-lucide="repeat-2"></i>
-                    <span>Looking for: <strong>{{ listing.wanted_item_text }}</strong></span>
-                </div>
-                {% endif %}
-                {% if listing.document %}
-                <a class="btn-outline" href="{{ listing.document.url }}" target="_blank" rel="noopener">
-                    <i data-lucide="file-down"></i> View document
-                </a>
-                {% endif %}
-            </div>
-
-            <!-- Actions -->
             <div class="detail-actions">
                 {% if user.is_authenticated %}
                     {% if is_owner %}
-                    <a class="btn-primary" href="{% url 'listing-edit' listing.pk %}">
-                        <i data-lucide="pencil"></i> Edit Listing
-                    </a>
-                    <a class="btn-secondary" href="{% url 'listing-delete' listing.pk %}">
-                        <i data-lucide="trash-2"></i> Delete
-                    </a>
+                    <a class="btn-primary" href="{% url 'listing-edit' listing.pk %}"><i data-lucide="pencil"></i> Edit Listing</a>
                     {% if listing.status == 'available' %}
-                    <form method="post" action="{% url 'listing-unavailable' listing.pk %}">
-                        {% csrf_token %}
-                        <button class="btn-outline" type="submit">
-                            <i data-lucide="eye-off"></i> Mark Unavailable
-                        </button>
+                    <form method="post" action="{% url 'listing-set-status' listing.pk 'inactive' %}">{% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'listing-detail' listing.pk %}">
+                        <button class="btn-outline" type="submit"><i data-lucide="eye-off"></i> Deactivate</button>
+                    </form>
+                    {% elif listing.status == 'inactive' and not listing.is_removed %}
+                    <form method="post" action="{% url 'listing-set-status' listing.pk 'available' %}">{% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'listing-detail' listing.pk %}">
+                        <button class="btn-outline" type="submit"><i data-lucide="eye"></i> Reactivate</button>
                     </form>
                     {% endif %}
+                    <a class="btn-secondary" href="{% url 'listing-delete' listing.pk %}"><i data-lucide="trash-2"></i> Delete</a>
 
-                    {% elif listing.status == 'available' %}
-                        {% if already_requested %}
-                        <div class="already-requested">
-                            <i data-lucide="clock"></i>
-                            <span>Request sent · <strong>{{ existing_request.get_status_display }}</strong></span>
-                        </div>
+                    {% elif existing_request %}
+                    <a class="already-requested" href="{% url 'request-detail' existing_request.pk %}">
+                        <i data-lucide="clock"></i>
+                        <span>Your {{ existing_request.get_kind_label|lower }}: <strong>{{ existing_request.status_label }}</strong></span>
+                        <i data-lucide="arrow-right"></i>
+                    </a>
+                    <a class="btn-outline" href="{% url 'start-conversation' listing.pk %}"><i data-lucide="message-square"></i> Message Seller</a>
+
+                    {% elif listing.accepts_requests %}
+                        {% if listing.listing_type == 'sell' %}
+                        <a class="btn-primary buy-btn" href="{% url 'checkout' listing.pk %}"><i data-lucide="shopping-bag"></i> Buy Now · Cash on Delivery</a>
+                        {% elif listing.listing_type == 'exchange' %}
+                        <details class="action-details">
+                            <summary class="btn-primary"><i data-lucide="repeat-2"></i> Propose Exchange</summary>
+                            <form class="request-form-panel" method="post" action="{% url 'create-request' listing.pk %}">
+                                {% csrf_token %}
+                                <label><span>{{ exchange_form.offered_listing.label }}</span>{{ exchange_form.offered_listing }}</label>
+                                <label><span>Describe your offer</span>{{ exchange_form.message }}</label>
+                                <button class="btn-primary" type="submit"><i data-lucide="send"></i> Send Proposal</button>
+                            </form>
+                        </details>
                         {% else %}
-                            {% if listing.listing_type == 'exchange' %}
-                            <!-- Exchange request form -->
-                            <details class="action-details">
-                                <summary class="btn-primary">
-                                    <i data-lucide="repeat-2"></i> Propose Exchange
-                                </summary>
-                                <form class="request-form-panel" method="post" action="{% url 'create-request' listing.pk %}">
-                                    {% csrf_token %}
-                                    <label>
-                                        <span>Your listing to offer (optional)</span>
-                                        {{ exchange_form.offered_listing }}
-                                    </label>
-                                    <label>
-                                        <span>Message to seller</span>
-                                        {{ exchange_form.message }}
-                                    </label>
-                                    <button class="btn-primary" type="submit">
-                                        <i data-lucide="send"></i> Send Proposal
-                                    </button>
-                                </form>
-                            </details>
-                            {% elif listing.listing_type == 'donate' %}
-                            <details class="action-details">
-                                <summary class="btn-primary donate-btn">
-                                    <i data-lucide="gift"></i> Request Donation
-                                </summary>
-                                <form class="request-form-panel" method="post" action="{% url 'create-request' listing.pk %}">
-                                    {% csrf_token %}
-                                    <label>
-                                        <span>Message to donor (optional)</span>
-                                        {{ request_form.message }}
-                                    </label>
-                                    <button class="btn-primary donate-btn" type="submit">
-                                        <i data-lucide="send"></i> Send Request
-                                    </button>
-                                </form>
-                            </details>
-                            {% else %}
-                            <details class="action-details">
-                                <summary class="btn-primary buy-btn">
-                                    <i data-lucide="shopping-bag"></i> Request to Buy
-                                </summary>
-                                <form class="request-form-panel" method="post" action="{% url 'create-request' listing.pk %}">
-                                    {% csrf_token %}
-                                    <label>
-                                        <span>Message to seller (optional)</span>
-                                        {{ request_form.message }}
-                                    </label>
-                                    <button class="btn-primary buy-btn" type="submit">
-                                        <i data-lucide="send"></i> Send Request
-                                    </button>
-                                </form>
-                            </details>
-                            {% endif %}
+                        <details class="action-details">
+                            <summary class="btn-primary donate-btn"><i data-lucide="gift"></i> Request this item</summary>
+                            <form class="request-form-panel" method="post" action="{% url 'create-request' listing.pk %}">
+                                {% csrf_token %}
+                                <label><span>Message to donor (optional)</span>{{ request_form.message }}</label>
+                                <button class="btn-primary donate-btn" type="submit"><i data-lucide="send"></i> Send Request</button>
+                            </form>
+                        </details>
                         {% endif %}
-
-                        <!-- Wishlist -->
-                        <form method="post" action="{% url 'toggle-wishlist' listing.pk %}">
-                            {% csrf_token %}
-                            <button class="btn-secondary {% if is_saved %}saved-btn{% endif %}" type="submit">
-                                <i data-lucide="heart"></i>
-                                {% if is_saved %}Saved{% else %}Save to Wishlist{% endif %}
-                            </button>
-                        </form>
-
-                        <!-- Message seller -->
-                        <a class="btn-outline" href="{% url 'start-conversation' listing.pk %}">
-                            <i data-lucide="message-square"></i> Message Seller
-                        </a>
+                        <a class="btn-outline" href="{% url 'start-conversation' listing.pk %}"><i data-lucide="message-square"></i> Message Seller</a>
                     {% else %}
-                    <!-- Listing not available -->
-                    <div class="unavailable-notice">
-                        <i data-lucide="x-circle"></i>
-                        This listing is <strong>{{ listing.get_status_display }}</strong> and no longer accepting requests.
-                    </div>
+                    <div class="unavailable-notice"><i data-lucide="x-circle"></i>
+                        This listing is <strong>{{ listing.get_status_display|lower }}</strong> and not accepting new requests.</div>
                     {% endif %}
 
+                    {% if not is_owner %}
+                        {% include "listings/partials/wishlist_button_detail.html" with saved=is_saved %}
+                    {% endif %}
                 {% else %}
-                <!-- Not authenticated -->
                 <a class="btn-primary" href="{% url 'auth' %}?screen=login&next={% url 'listing-detail' listing.pk %}">
-                    <i data-lucide="log-in"></i> Sign in to request or message
+                    <i data-lucide="log-in"></i> Sign in to buy, request or message
                 </a>
                 {% endif %}
             </div>
 
-            {% if user.is_authenticated and not is_owner %}
-            <a class="report-link" href="{% url 'report-listing' listing.pk %}">
-                <i data-lucide="flag"></i> Report this listing
-            </a>
+            <div class="detail-desc-block">
+                <h2>Description</h2>
+                <p class="detail-description">{{ listing.description|linebreaksbr }}</p>
+                {% if listing.document %}
+                <a class="btn-outline" href="{{ listing.document.url }}" target="_blank" rel="noopener noreferrer"><i data-lucide="file-down"></i> View attached document</a>
+                {% endif %}
+            </div>
+
+            <dl class="spec-list">
+                <div><dt>Category</dt><dd>{{ listing.get_category_display }}</dd></div>
+                <div><dt>Condition</dt><dd>{{ listing.get_condition_display }}</dd></div>
+                <div><dt>Listing type</dt><dd>{{ listing.kind_label }}</dd></div>
+                <div><dt>Availability</dt><dd>{{ listing.get_status_display }}</dd></div>
+                <div><dt>Listed on</dt><dd>{{ listing.created_at|date:"j M Y" }}</dd></div>
+            </dl>
+
+            {% if is_owner and incoming_requests %}
+            <div class="owner-requests">
+                <h2>Open requests ({{ incoming_requests|length }})</h2>
+                {% for r in incoming_requests %}
+                <a class="owner-request-row" href="{% url 'request-detail' r.pk %}">
+                    <span>{{ r.requester.get_display_name }}</span>
+                    <span class="req-status status-{{ r.status }}">{{ r.status_label }}</span>
+                    <i data-lucide="chevron-right"></i>
+                </a>
+                {% endfor %}
+            </div>
             {% endif %}
 
-            <!-- Buy Safe notice -->
+            {% if user.is_authenticated and not is_owner %}
+            <a class="report-link" href="{% url 'report-listing' listing.pk %}"><i data-lucide="flag"></i> Report this listing</a>
+            {% endif %}
+
             <div class="safe-notice">
-                <strong><i data-lucide="shield-check"></i> Buy Safe on ReFind</strong>
+                <strong><i data-lucide="shield-check"></i> Handover safely</strong>
                 <ul>
-                    <li>Campus community members only</li>
-                    <li>Meet in a safe, public location on campus</li>
-                    <li>Check the product before payment</li>
+                    <li>Meet in a busy, public place on campus</li>
+                    <li>Inspect the item before you pay</li>
+                    <li>ReFind never collects money — pay the seller directly in cash</li>
                 </ul>
             </div>
         </section>
     </div>
 
-    <!-- Seller reviews -->
     {% if seller_reviews %}
     <section class="reviews-section" aria-label="Seller reviews">
-        <h2>Reviews for {{ listing.seller }}</h2>
+        <div class="section-head">
+            <div><h2>Reviews for {{ listing.seller }}</h2><p>From completed handovers only</p></div>
+            <a class="section-link" href="{% url 'seller-profile' listing.owner_id %}#reviews">All reviews <i data-lucide="arrow-right"></i></a>
+        </div>
         <div class="reviews-grid">
-            {% for review in seller_reviews %}
-            <article class="review-card">
-                <div class="review-header">
-                    <span class="review-avatar">{{ review.requester.avatar_initials|default:"U" }}</span>
-                    <div>
-                        <strong>{{ review.requester.get_display_name }}</strong>
-                        <div class="review-stars" aria-label="Rating {{ review.rating }} out of 5">
-                            {% for i in "12345" %}
-                            <i data-lucide="star" class="{% if forloop.counter <= review.rating %}star-filled{% endif %}"></i>
-                            {% endfor %}
-                        </div>
-                    </div>
-                    <time class="review-date">{{ review.updated_at|date:"M Y" }}</time>
-                </div>
-                {% if review.review_text %}
-                <p class="review-text">{{ review.review_text }}</p>
-                {% endif %}
-            </article>
-            {% endfor %}
+            {% for review in seller_reviews %}{% include "listings/partials/review_card.html" %}{% endfor %}
         </div>
     </section>
+    {% endif %}
+
+    {% if more_from_seller %}
+    {% include "listings/partials/section_row.html" with title="More from this seller" subtitle="" items=more_from_seller link="" key="seller" %}
+    {% endif %}
+    {% if similar %}
+    {% include "listings/partials/section_row.html" with title="Similar items" subtitle="" items=similar link="" key="similar" %}
     {% endif %}
 </main>
 {% endblock %}

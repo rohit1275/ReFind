@@ -1,0 +1,22 @@
+{% extends "listings/layouts/main_layout.html" %}
+{% block title %}{% block dash_title %}Dashboard{% endblock %} · ReFind Admin{% endblock %}
+{% block content %}
+<main class="admin-shell">
+    <div class="admin-layout">
+        <aside class="admin-sidebar">
+            <div class="admin-brand"><i data-lucide="shield"></i><span>Moderation</span></div>
+            <nav class="admin-nav">
+                <a href="{% url 'admin-dashboard' %}" class="admin-nav-link{% if section == 'overview' %} active{% endif %}"><i data-lucide="bar-chart-2"></i> Overview</a>
+                <a href="{% url 'dashboard-reports' %}" class="admin-nav-link{% if section == 'reports' %} active{% endif %}"><i data-lucide="flag"></i> Reports</a>
+                <a href="{% url 'dashboard-listings' %}" class="admin-nav-link{% if section == 'listings' %} active{% endif %}"><i data-lucide="package"></i> Listings</a>
+                <a href="{% url 'dashboard-users' %}" class="admin-nav-link{% if section == 'users' %} active{% endif %}"><i data-lucide="users"></i> Users</a>
+                <a href="{% url 'dashboard-requests' %}" class="admin-nav-link{% if section == 'requests' %} active{% endif %}"><i data-lucide="repeat-2"></i> Orders &amp; requests</a>
+                {% if user.is_staff %}<a href="/admin/" class="admin-nav-link"><i data-lucide="settings"></i> Django admin</a>{% endif %}
+            </nav>
+        </aside>
+        <div class="admin-content">
+            {% block dash_content %}{% endblock %}
+        </div>
+    </div>
+</main>
+{% endblock %}

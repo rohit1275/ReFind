@@ -10,7 +10,7 @@
         <aside class="profile-sidebar">
             <div class="profile-avatar-wrap">
                 {% if user.avatar %}
-                <img class="profile-avatar-img" src="{{ user.avatar.url }}" alt="{{ user.get_display_name }}">
+                <img class="profile-avatar-img" src="{{ user.avatar_url }}" width="96" height="96" alt="{{ user.get_display_name }}">
                 {% else %}
                 <div class="profile-avatar-initials">{{ user.avatar_initials|default:"U" }}</div>
                 {% endif %}
@@ -18,6 +18,9 @@
             <h2 class="profile-name">{{ user.get_display_name }}</h2>
             <p class="profile-email">{{ user.email }}</p>
             <p class="profile-join">Member since {{ user.date_joined|date:"M Y" }}</p>
+            {% if user.campus_verified %}<p class="verified-tag"><i data-lucide="badge-check"></i> Email verified</p>
+            {% elif user.can_transact %}
+            {% else %}<a class="verify-chip" href="{% url 'verify-pending' %}">Email not verified — verify now</a>{% endif %}
 
             <div class="profile-stats">
                 <div class="pstat">
@@ -37,23 +40,28 @@
             <nav class="profile-nav">
                 <a href="{% url 'my-listings' %}"><i data-lucide="package"></i> My Listings</a>
                 <a href="{% url 'wishlist' %}"><i data-lucide="heart"></i> Wishlist</a>
-                <a href="{% url 'requests-dashboard' %}"><i data-lucide="repeat-2"></i> Requests</a>
+                <a href="{% url 'seller-profile' user.pk %}"><i data-lucide="store"></i> Public Profile</a>
+                <a href="{% url 'my-purchases' %}"><i data-lucide="shopping-bag"></i> My Purchases</a>
+                <a href="{% url 'my-sales' %}"><i data-lucide="banknote"></i> My Sales</a>
+                <a href="{% url 'requests-dashboard' %}?tab=received"><i data-lucide="repeat-2"></i> Exchange &amp; Donation</a>
                 <a href="{% url 'inbox' %}"><i data-lucide="message-square"></i> Messages</a>
-                {% if user.is_staff or user.role == 'admin' %}
+                {% if user.is_moderator %}
                 <a href="{% url 'admin-dashboard' %}"><i data-lucide="layout-dashboard"></i> Admin Dashboard</a>
                 {% endif %}
                 <div class="pnav-divider"></div>
-                <a href="{% url 'logout' %}" class="logout-link"><i data-lucide="log-out"></i> Log Out</a>
+                <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+                    <button type="submit" class="logout-link"><i data-lucide="log-out"></i> Log Out</button></form>
             </nav>
         </aside>
 
         <!-- Right: edit form -->
         <div class="profile-form-card">
             <h2>Edit Profile</h2>
-            <p class="profile-form-sub">Keep your campus details up to date.</p>
+            <p class="profile-form-sub">Your name, bio and photo are public. Phone and hostel are only shown to the other party of a confirmed order.</p>
 
             <form class="listing-form profile-form" method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
+                {% for e in form.non_field_errors %}<div class="notice notice-danger">{{ e }}</div>{% endfor %}
 
                 <div class="form-two-col">
                     <div class="form-field">
@@ -87,14 +95,15 @@
                 <div class="form-field">
                     <label for="{{ form.avatar.id_for_label }}">Profile Picture</label>
                     {% if user.avatar %}
-                    <img class="current-avatar-preview" src="{{ user.avatar.url }}" alt="Current avatar">
+                    <img class="current-avatar-preview" src="{{ user.avatar_url }}" width="64" height="64" alt="Current avatar">
                     {% endif %}
                     {{ form.avatar }}
+                    <small class="muted">JPG, PNG or WebP · up to 5 MB</small>
                     {% for e in form.avatar.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </div>
 
                 <div class="form-submit-row">
-                    <a class="btn-outline" href="{% url 'password_reset' %}">Change Password</a>
+                    <a class="btn-outline" href="{% url 'password-change' %}"><i data-lucide="lock-keyhole"></i> Change Password</a>
                     <button class="btn-primary" type="submit">
                         <i data-lucide="save"></i> Save Profile
                     </button>

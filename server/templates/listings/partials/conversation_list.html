@@ -1,0 +1,30 @@
+{% if conversations %}
+<ul class="conv-list" role="list">
+    {% for conv in conversations %}
+    <li class="conv-item{% if listing and listing.id == conv.listing.id and partner and partner.id == conv.partner.id %} active{% endif %}">
+        <a href="{% url 'message-thread' conv.listing.id conv.partner.id %}" class="conv-link">
+            <div class="conv-avatar">
+                {% if conv.partner.avatar %}<img src="{{ conv.partner.avatar_url }}" alt="" width="40" height="40" loading="lazy">
+                {% else %}<span>{{ conv.partner.avatar_initials|default:"U" }}</span>{% endif %}
+                {% if conv.unread %}<span class="conv-unread-dot"></span>{% endif %}
+            </div>
+            <div class="conv-info">
+                <div class="conv-name-row">
+                    <strong>{{ conv.partner.get_display_name }}</strong>
+                    <time class="conv-time" datetime="{{ conv.last_message.sent_at|date:'c' }}">{{ conv.last_message.sent_at|timesince }} ago</time>
+                </div>
+                <span class="conv-listing">{{ conv.listing.title|truncatechars:34 }}</span>
+                <p class="conv-preview{% if conv.unread %} unread{% endif %}">{% if conv.last_message.sender_id == user.id %}You: {% endif %}{{ conv.last_message.body|truncatechars:50 }}</p>
+            </div>
+            {% if conv.unread %}<span class="conv-badge" aria-label="{{ conv.unread }} unread">{{ conv.unread }}</span>{% endif %}
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<div class="empty-state-inbox">
+    <i data-lucide="message-square-dashed"></i>
+    <p>No conversations yet.</p>
+    <a class="btn-primary" href="{% url 'home' %}">Browse listings</a>
+</div>
+{% endif %}

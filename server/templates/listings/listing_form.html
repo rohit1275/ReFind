@@ -1,45 +1,36 @@
 {% extends "listings/layouts/main_layout.html" %}
+{% load refind_tags %}
 {% block title %}{% if editing %}Edit listing{% else %}List an item{% endif %} · ReFind{% endblock %}
 
 {% block content %}
-
 <main class="form-shell">
     <div class="form-layout">
-        <!-- Left: tips panel -->
         <aside class="form-tips" aria-label="Listing tips">
-            <h2>{% if editing %}Update Your Listing{% else %}Create a New Listing{% endif %}</h2>
-            <p>{% if editing %}Make your changes below and save.{% else %}Sell, exchange, or donate items with your campus community.{% endif %}</p>
+            <h2>{% if editing %}Update your listing{% else %}Create a new listing{% endif %}</h2>
+            <p>{% if editing %}Make your changes below and save.{% else %}Sell (cash on delivery), exchange, or donate items to your campus community.{% endif %}</p>
             <ul class="tips-list">
-                <li><i data-lucide="camera"></i> <span>Add clear, well-lit photos of your item</span></li>
-                <li><i data-lucide="file-text"></i> <span>Provide accurate title, category and description</span></li>
-                <li><i data-lucide="repeat-2"></i> <span>Choose the right listing type: Sell, Exchange or Donate</span></li>
-                <li><i data-lucide="shield-check"></i> <span>Be honest and transparent about condition and price</span></li>
+                <li><i data-lucide="camera"></i> <span>Add up to 3 clear, well-lit photos. We compress and resize them automatically.</span></li>
+                <li><i data-lucide="file-text"></i> <span>Use an accurate title — edition, brand or model helps buyers find it.</span></li>
+                <li><i data-lucide="repeat-2"></i> <span>Choose Sell, Exchange or Donate. Exchange listings say what you want in return.</span></li>
+                <li><i data-lucide="shield-check"></i> <span>Be honest about condition. Buyers pay in cash at the handover.</span></li>
             </ul>
         </aside>
 
-        <!-- Right: form -->
         <div class="form-card">
-            {% if editing %}
-            <div class="form-tabs">
-                <span class="form-tab active">Edit Listing</span>
-            </div>
-            {% else %}
-            <div class="form-tabs">
-                <span class="form-tab active">Create Listing</span>
-            </div>
-            {% endif %}
+            <div class="form-tabs"><span class="form-tab active">{% if editing %}Edit Listing{% else %}Create Listing{% endif %}</span></div>
 
-            <form class="listing-form" method="post" enctype="multipart/form-data" novalidate>
+            <form class="listing-form" method="post" enctype="multipart/form-data" novalidate data-listing-form>
                 {% csrf_token %}
-                {{ form.non_field_errors }}
+                {% for e in form.non_field_errors %}<div class="notice notice-danger" role="alert"><i data-lucide="alert-triangle"></i> {{ e }}</div>{% endfor %}
+                {% if form.errors and not form.non_field_errors %}<div class="notice notice-danger" role="alert"><i data-lucide="alert-triangle"></i> Please fix the highlighted fields below.</div>{% endif %}
 
                 <div class="form-two-col">
-                    <div class="form-field">
+                    <div class="form-field{% if form.title.errors %} has-error{% endif %}">
                         <label for="{{ form.title.id_for_label }}">Title <span class="required">*</span></label>
                         {{ form.title }}
                         {% for e in form.title.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                     </div>
-                    <div class="form-field">
+                    <div class="form-field{% if form.category.errors %} has-error{% endif %}">
                         <label for="{{ form.category.id_for_label }}">Category <span class="required">*</span></label>
                         {{ form.category }}
                         {% for e in form.category.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
@@ -48,111 +39,80 @@
 
                 <div class="form-two-col">
                     <div class="form-field">
-                        <label for="{{ form.listing_type.id_for_label }}">Listing Type <span class="required">*</span></label>
+                        <span class="field-label">Listing Type <span class="required">*</span></span>
                         <div class="type-toggle" role="radiogroup" aria-label="Listing type">
-                            <label class="type-option sell-opt">
-                                <input type="radio" name="listing_type" value="sell"
-                                       {% if form.listing_type.value == 'sell' or not form.listing_type.value %}checked{% endif %}>
-                                <i data-lucide="shopping-bag"></i> For Sale
-                            </label>
-                            <label class="type-option exchange-opt">
-                                <input type="radio" name="listing_type" value="exchange"
-                                       {% if form.listing_type.value == 'exchange' %}checked{% endif %}>
-                                <i data-lucide="repeat-2"></i> For Exchange
-                            </label>
-                            <label class="type-option donate-opt">
-                                <input type="radio" name="listing_type" value="donate"
-                                       {% if form.listing_type.value == 'donate' %}checked{% endif %}>
-                                <i data-lucide="gift"></i> For Donation
-                            </label>
+                            <label class="type-option sell-opt"><input type="radio" name="listing_type" value="sell" {% if form.listing_type.value == 'sell' or not form.listing_type.value %}checked{% endif %}><i data-lucide="shopping-bag"></i> Sell</label>
+                            <label class="type-option exchange-opt"><input type="radio" name="listing_type" value="exchange" {% if form.listing_type.value == 'exchange' %}checked{% endif %}><i data-lucide="repeat-2"></i> Exchange</label>
+                            <label class="type-option donate-opt"><input type="radio" name="listing_type" value="donate" {% if form.listing_type.value == 'donate' %}checked{% endif %}><i data-lucide="gift"></i> Donate</label>
                         </div>
                         {% for e in form.listing_type.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                     </div>
                     <div class="form-field">
-                        <label for="{{ form.condition.id_for_label }}">Condition <span class="required">*</span></label>
+                        <span class="field-label">Condition <span class="required">*</span></span>
                         <div class="condition-toggle" role="radiogroup" aria-label="Condition">
-                            {% for val, label in form.condition.field.choices %}
-                            <label class="cond-option">
-                                <input type="radio" name="condition" value="{{ val }}"
-                                       {% if form.condition.value == val %}checked{% endif %}>
-                                {{ label }}
-                            </label>
-                            {% endfor %}
+                            {% for val, label in form.condition.field.choices %}{% if val %}
+                            <label class="cond-option"><input type="radio" name="condition" value="{{ val }}" {% if form.condition.value == val %}checked{% endif %}> {{ label }}</label>
+                            {% endif %}{% endfor %}
                         </div>
                         {% for e in form.condition.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                     </div>
                 </div>
 
-                <!-- Price (shown for Sell) / Wanted item (shown for Exchange) -->
-                <div class="form-field price-field" id="price-field">
-                    <label for="{{ form.price.id_for_label }}">Price <span class="required">*</span></label>
+                <div class="form-field price-field{% if form.price.errors %} has-error{% endif %}" id="price-field">
+                    <label for="{{ form.price.id_for_label }}">Price (₹) <span class="required">*</span></label>
                     {{ form.price }}
+                    <small class="muted">Buyers pay this amount in cash at the handover.</small>
                     {% for e in form.price.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </div>
-
-                <div class="form-field wanted-field" id="wanted-field" style="display:none">
+                <div class="form-field wanted-field{% if form.wanted_item_text.errors %} has-error{% endif %}" id="wanted-field">
                     <label for="{{ form.wanted_item_text.id_for_label }}">What do you want in return? <span class="required">*</span></label>
                     {{ form.wanted_item_text }}
                     {% for e in form.wanted_item_text.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </div>
+                <div class="form-field donate-field" id="donate-field">
+                    <p class="pay-note donate"><i data-lucide="gift"></i> Donations are listed as <strong>Free</strong>.</p>
+                </div>
 
-                <div class="form-field">
+                <div class="form-field{% if form.description.errors %} has-error{% endif %}">
                     <label for="{{ form.description.id_for_label }}">Description <span class="required">*</span></label>
                     {{ form.description }}
                     {% for e in form.description.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </div>
 
-                <!-- Images -->
                 <div class="form-field">
-                    <label>Images (Up to 3)</label>
+                    <span class="field-label">Photos (up to 3) <span class="required">*</span></span>
                     <div class="image-upload-grid">
-                        <div class="image-upload-slot">
-                            <label class="image-upload-label" for="{{ form.image.id_for_label }}">
-                                {% if editing and listing.image %}
-                                <img class="img-preview" src="{{ listing.image.url }}" alt="Current image">
+                        {% for field in form %}{% if field.name == 'image' or field.name == 'image2' or field.name == 'image3' %}
+                        <div class="image-upload-slot{% if field.errors %} has-error{% endif %}">
+                            <label class="image-upload-label" for="{{ field.id_for_label }}">
+                                {% if editing and field.value %}
+                                <img class="img-preview" src="{{ field.value|img:'card' }}" alt="Current {{ field.label|lower }}">
                                 {% else %}
                                 <i data-lucide="image-plus"></i>
-                                <span>Main photo<br><small>Required · JPG, PNG up to 5 MB</small></span>
+                                <span>{{ field.label }}<br><small>{% if field.name == 'image' %}Required · {% else %}Optional · {% endif %}JPG, PNG, WebP · 5 MB</small></span>
                                 {% endif %}
                             </label>
-                            {{ form.image }}
-                            {% for e in form.image.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+                            {{ field }}
+                            {% if editing and field.value and field.name == 'image2' %}<label class="remove-img">{{ form.remove_image2 }} Remove</label>{% endif %}
+                            {% if editing and field.value and field.name == 'image3' %}<label class="remove-img">{{ form.remove_image3 }} Remove</label>{% endif %}
+                            {% for e in field.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+                            <small class="form-error client-error" hidden></small>
                         </div>
-                        <div class="image-upload-slot">
-                            <label class="image-upload-label" for="{{ form.image2.id_for_label }}">
-                                {% if editing and listing.image2 %}
-                                <img class="img-preview" src="{{ listing.image2.url }}" alt="Image 2">
-                                {% else %}
-                                <i data-lucide="image-plus"></i>
-                                <span>Second photo<br><small>Optional</small></span>
-                                {% endif %}
-                            </label>
-                            {{ form.image2 }}
-                        </div>
-                        <div class="image-upload-slot">
-                            <label class="image-upload-label" for="{{ form.image3.id_for_label }}">
-                                {% if editing and listing.image3 %}
-                                <img class="img-preview" src="{{ listing.image3.url }}" alt="Image 3">
-                                {% else %}
-                                <i data-lucide="image-plus"></i>
-                                <span>Third photo<br><small>Optional</small></span>
-                                {% endif %}
-                            </label>
-                            {{ form.image3 }}
-                        </div>
+                        {% endif %}{% endfor %}
                     </div>
-                    <div class="form-field">
-                        <label for="{{ form.document.id_for_label }}">Document (optional)</label>
-                        {{ form.document }}
-                        <small>PDF, DOC or DOCX · up to 10 MB</small>
-                        {% for e in form.document.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
-                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.document.id_for_label }}">Document (optional)</label>
+                    {{ form.document }}
+                    <small class="muted">PDF, DOC or DOCX · up to 10 MB (e.g. a syllabus or table of contents)</small>
+                    {% for e in form.document.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
                 </div>
 
                 <div class="form-submit-row">
                     <a class="btn-outline" href="{% if editing %}{% url 'listing-detail' listing.pk %}{% else %}{% url 'home' %}{% endif %}">Cancel</a>
-                    <button class="btn-primary" type="submit">
-                        <i data-lucide="{% if editing %}save{% else %}plus{% endif %}"></i>
+                    <button class="btn-primary" type="submit" data-loading-text="Uploading…">
+                        <i data-lucide="{% if editing %}save{% else %}send{% endif %}"></i>
                         {% if editing %}Save Changes{% else %}Publish Listing{% endif %}
                     </button>
                 </div>

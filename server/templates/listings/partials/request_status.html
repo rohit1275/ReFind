@@ -1,0 +1,88 @@
+{% load refind_tags %}
+<section class="status-card">
+    <div class="status-card-head">
+        <span class="req-status status-{{ req.status }} big">{{ req.status_label }}</span>
+        {% if req.is_order %}
+        <span class="pay-status pay-{{ req.payment_status }}"><i data-lucide="banknote"></i> Payment: {{ req.get_payment_status_display }}</span>
+        {% endif %}
+    </div>
+
+    {% if req.status != 'rejected' and req.status != 'cancelled' %}
+    <ol class="timeline">
+        <li class="done"><strong>{% if req.is_order %}Order placed{% else %}Request sent{% endif %}</strong><small>{{ req.created_at|date:"j M, g:i A" }}</small></li>
+        <li class="{% if req.confirmed_at %}done{% elif req.status == 'pending' %}current{% endif %}"><strong>{% if req.is_order %}Confirmed by seller{% else %}Accepted by owner{% endif %}</strong><small>{% if req.confirmed_at %}{{ req.confirmed_at|date:"j M, g:i A" }}{% else %}Waiting{% endif %}</small></li>
+        <li class="{% if req.ready_at or req.status == 'completed' %}done{% elif req.status == 'accepted' %}current{% endif %}"><strong>Ready for handover</strong><small>{% if req.ready_at %}{{ req.ready_at|date:"j M, g:i A" }}{% else %}Optional step{% endif %}</small></li>
+        {% if req.is_order %}
+        <li class="{% if req.paid_at %}done{% elif req.status == 'accepted' or req.status == 'ready' %}current{% endif %}"><strong>Cash received</strong><small>{% if req.paid_at %}{{ req.paid_at|date:"j M, g:i A" }}{% else %}Confirmed by the seller at handover{% endif %}</small></li>
+        {% endif %}
+        <li class="{% if req.completed_at %}done{% endif %}"><strong>Completed</strong><small>{% if req.completed_at %}{{ req.completed_at|date:"j M, g:i A" }}{% else %}After the handover{% endif %}</small></li>
+    </ol>
+    {% else %}
+    <p class="muted">This {{ req.get_kind_label|lower }} was {{ req.get_status_display|lower }}{% if req.cancelled_by %} by {% if req.cancelled_by_id == user.id %}you{% else %}{{ req.cancelled_by.get_display_name }}{% endif %}{% endif %} on {{ req.updated_at|date:"j M Y" }}.</p>
+    {% endif %}
+
+    {% if req.is_order and req.is_open %}
+    <p class="pay-note"><i data-lucide="banknote"></i> Pay the seller in cash during the agreed in-person handover. ReFind does not collect or process the money.</p>
+    {% endif %}
+    {% if req.handover_details %}<p class="handover"><i data-lucide="map-pin"></i> Handover: <strong>{{ req.handover_details }}</strong></p>{% endif %}
+    {% if req.message %}<blockquote class="req-message">“{{ req.message }}”<cite>— {{ req.requester.get_display_name }}</cite></blockquote>{% endif %}
+    {% if req.offered_listing %}<p class="req-offered"><i data-lucide="repeat-2"></i> Offering: <a href="{% url 'listing-detail' req.offered_listing.pk %}">{{ req.offered_listing.title }}</a></p>{% endif %}
+
+    <div class="status-actions">
+        {% if is_seller %}
+            {% if req.status == 'pending' %}
+            <form method="post" action="{% url 'request-action' req.pk 'accept' %}">{% csrf_token %}
+                <button class="btn-primary" type="submit"><i data-lucide="check"></i> {% if req.is_order %}Confirm order{% else %}Accept{% endif %}</button></form>
+            <form method="post" action="{% url 'request-action' req.pk 'reject' %}">{% csrf_token %}
+                <button class="btn-danger" type="submit" data-confirm="Decline this request?"><i data-lucide="x"></i> Decline</button></form>
+            {% elif req.status == 'accepted' %}
+            <form method="post" action="{% url 'request-action' req.pk 'ready' %}" class="inline-form">{% csrf_token %}
+                {{ handover_form.handover_details }}
+                <button class="btn-outline" type="submit"><i data-lucide="package-check"></i> Mark ready for handover</button></form>
+            {% endif %}
+            {% if req.status == 'accepted' or req.status == 'ready' %}
+                {% if req.is_order and req.payment_status == 'pending' %}
+                <form method="post" action="{% url 'request-action' req.pk 'paid' %}">{% csrf_token %}
+                    <button class="btn-primary" type="submit" data-confirm="Confirm you have received the cash payment from the buyer?"><i data-lucide="banknote"></i> Mark payment received</button></form>
+                {% endif %}
+                {% if not req.is_order or req.payment_status == 'paid' %}
+                <form method="post" action="{% url 'request-action' req.pk 'complete' %}">{% csrf_token %}
+                    <button class="btn-primary" type="submit"><i data-lucide="check-check"></i> Complete handover</button></form>
+                {% endif %}
+                {% if req.payment_status != 'paid' %}
+                <form method="post" action="{% url 'request-action' req.pk 'cancel' %}">{% csrf_token %}
+                    <button class="btn-small-danger" type="submit" data-confirm="Cancel this confirmed request? The listing becomes available again."><i data-lucide="x"></i> Cancel (no-show)</button></form>
+                {% endif %}
+            {% endif %}
+        {% elif is_buyer %}
+            {% if req.is_open and req.payment_status != 'paid' %}
+            <form method="post" action="{% url 'request-action' req.pk 'cancel' %}">{% csrf_token %}
+                <button class="btn-danger" type="submit" data-confirm="Cancel this {{ req.get_kind_label|lower }}?"><i data-lucide="x"></i> Cancel {{ req.get_kind_label|lower }}</button></form>
+            {% endif %}
+            {% if not req.is_order %}{% if req.status == 'accepted' or req.status == 'ready' %}
+            <form method="post" action="{% url 'request-action' req.pk 'complete' %}">{% csrf_token %}
+                <button class="btn-primary" type="submit"><i data-lucide="check-check"></i> Mark received</button></form>
+            {% endif %}{% endif %}
+        {% endif %}
+    </div>
+
+    {% if is_buyer and req.can_review %}
+    <form class="review-form-panel" id="review" method="post" action="{% url 'review-request' req.pk %}">
+        {% csrf_token %}
+        <h3>Rate {{ req.listing.seller }}</h3>
+        <div class="star-rating-input" role="radiogroup" aria-label="Rating">
+            {% for n in "54321" %}
+            <label class="star-label"><input type="radio" name="rating" value="{{ n }}" required><i data-lucide="star"></i><span class="sr-only">{{ n }} stars</span></label>
+            {% endfor %}
+        </div>
+        <textarea name="review_text" rows="3" maxlength="1000" placeholder="How was the handover? (optional)" class="rf-input"></textarea>
+        <button class="btn-primary" type="submit"><i data-lucide="star"></i> Submit review</button>
+    </form>
+    {% elif req.rating %}
+    <div class="submitted-rating">
+        {% for filled in req.rating|stars %}<i data-lucide="star" class="{% if filled %}star-filled{% endif %}"></i>{% endfor %}
+        {% if is_buyer %}You{% else %}{{ req.requester.get_display_name }}{% endif %} rated this handover {{ req.rating }}/5
+        {% if req.review_text %}<p>“{{ req.review_text }}”</p>{% endif %}
+    </div>
+    {% endif %}
+</section>

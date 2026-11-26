@@ -1,0 +1,13 @@
+Hi {{ user.get_display_name }},
+
+Welcome to ReFind, your campus marketplace.
+
+Please confirm your campus email address by opening this link:
+
+{{ link }}
+
+This link expires in {{ hours }} hours and can be used once.
+
+If you did not create a ReFind account, you can ignore this email.
+
+– The ReFind team

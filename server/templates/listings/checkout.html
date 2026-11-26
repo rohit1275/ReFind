@@ -1,0 +1,72 @@
+{% extends "listings/layouts/main_layout.html" %}
+{% block title %}Checkout · {{ listing.title }} · ReFind{% endblock %}
+{% block content %}
+<main class="form-shell checkout-shell">
+    <a class="back-link" href="{% url 'listing-detail' listing.pk %}"><i data-lucide="arrow-left"></i> Back to item</a>
+    <div class="page-heading">
+        <p class="eyebrow">Checkout</p>
+        <h1>Confirm your order</h1>
+        <p>Review the item and seller, choose a payment method, then place your order request.</p>
+    </div>
+
+    <div class="checkout-grid">
+        <form method="post" class="checkout-card listing-form" novalidate>
+            {% csrf_token %}
+            <ol class="checkout-steps">
+                <li class="done"><span>1</span> Review item</li>
+                <li class="current"><span>2</span> Payment</li>
+                <li><span>3</span> Confirm</li>
+            </ol>
+
+            <fieldset class="pay-methods">
+                <legend>Payment method</legend>
+                {% for radio in form.payment_method %}
+                <label class="pay-option">
+                    {{ radio.tag }}
+                    <span class="pay-option-icon"><i data-lucide="banknote"></i></span>
+                    <span><strong>{{ radio.choice_label }}</strong>
+                        <small>Pay the seller in cash during the agreed in-person handover.</small></span>
+                </label>
+                {% endfor %}
+                <p class="muted small"><i data-lucide="info"></i> ReFind does not collect or process money. Online payment is not available.</p>
+                {% for e in form.payment_method.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+            </fieldset>
+
+            <div class="form-field">
+                <label for="{{ form.message.id_for_label }}">Note to the seller</label>
+                {{ form.message }}
+                {% for e in form.message.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+            </div>
+
+            <label class="confirm-check">
+                {{ form.confirm }} <span>{{ form.confirm.label }}</span>
+            </label>
+            {% for e in form.confirm.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+
+            <div class="form-submit-row">
+                <a class="btn-outline" href="{% url 'listing-detail' listing.pk %}">Cancel</a>
+                <button class="btn-primary" type="submit"><i data-lucide="check"></i> Place Order (COD)</button>
+            </div>
+        </form>
+
+        <aside class="order-summary">
+            <img src="{{ listing.card_image_url }}" alt="{{ listing.title }}" width="480" height="360">
+            <div class="order-summary-body">
+                <h2>{{ listing.title }}</h2>
+                <p class="muted">{{ listing.get_category_display }} · {{ listing.get_condition_display }}</p>
+                <dl>
+                    <div><dt>Item price</dt><dd>{{ listing.price_label }}</dd></div>
+                    <div><dt>Delivery</dt><dd>In-person handover</dd></div>
+                    <div><dt>Payment</dt><dd>Cash on Delivery</dd></div>
+                    <div class="total"><dt>Pay at handover</dt><dd>{{ listing.price_label }}</dd></div>
+                </dl>
+                <a class="mini-seller" href="{% url 'seller-profile' listing.owner_id %}">
+                    <span class="seller-avatar">{{ listing.seller_initial }}</span>
+                    <span><strong>{{ listing.seller }}</strong>
+                        <small>{% if seller_avg %}★ {{ seller_avg }}{% else %}No reviews yet{% endif %}</small></span>
+                </a>
+            </div>
+        </aside>
+    </div>
+</main>
+{% endblock %}

@@ -1,0 +1,9 @@
+<form method="post" action="{% url 'toggle-wishlist' listing.pk %}" id="detail-wishlist"
+      hx-post="{% url 'toggle-wishlist' listing.pk %}" hx-vals='{"variant": "detail"}' hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'listing-detail' listing.pk %}">
+    <button class="btn-secondary{% if saved %} saved-btn{% endif %}" type="submit" aria-pressed="{% if saved %}true{% else %}false{% endif %}">
+        <i data-lucide="heart"></i> {% if saved %}Saved to Wishlist{% else %}Save to Wishlist{% endif %}
+    </button>
+</form>
+{% if oob_count %}<span class="icon-count" id="nav-wishlist" hx-swap-oob="true"{% if not wishlist_count %} hidden{% endif %}>{{ wishlist_count }}</span>{% endif %}

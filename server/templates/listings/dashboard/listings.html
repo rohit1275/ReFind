@@ -1,0 +1,18 @@
+{% extends "listings/dashboard/base.html" %}
+{% block dash_title %}Listings{% endblock %}
+{% block dash_content %}
+<div class="admin-topbar"><div><h1>Listing moderation</h1><p>Search, feature, remove or restore listings.</p></div></div>
+<form class="admin-filter-bar" method="get">
+    <input class="rf-input" name="q" value="{{ q }}" placeholder="Search title or seller email" aria-label="Search listings">
+    <select class="rf-input" name="status" onchange="this.form.submit()" aria-label="Status">
+        <option value="">All</option>
+        {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        <option value="removed" {% if status == 'removed' %}selected{% endif %}>Removed</option>
+        <option value="featured" {% if status == 'featured' %}selected{% endif %}>Featured</option>
+        <option value="demo" {% if status == 'demo' %}selected{% endif %}>Demo</option>
+    </select>
+    <button class="btn-small-primary" type="submit">Filter</button>
+</form>
+{% include "listings/dashboard/_listing_table.html" with rows=page_obj %}
+{% include "listings/dashboard/_pagination.html" %}
+{% endblock %}

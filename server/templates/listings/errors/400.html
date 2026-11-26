@@ -1,0 +1,9 @@
+{% extends "listings/layouts/main_layout.html" %}
+{% block title %}Bad request · ReFind{% endblock %}
+{% block content %}
+<main class="error-shell"><div>
+    <p class="eyebrow">400</p><h1>That request didn't look right</h1>
+    <p>Please go back and try again.</p>
+    <a class="btn-primary" href="{% url 'home' %}">Back to marketplace</a>
+</div></main>
+{% endblock %}

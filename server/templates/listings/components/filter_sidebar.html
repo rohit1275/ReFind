@@ -1,126 +1,73 @@
+{% url 'home' as home_url %}
+{% if category_slug %}{% url 'category' category_slug as target_url %}{% else %}{% url 'home' as target_url %}{% endif %}
 <aside class="filters-panel desktop-filters" aria-label="Filter listings">
     <div class="filters-heading">
         <strong><i data-lucide="list-filter"></i> Filters</strong>
-        <a href="{% url 'home' %}" class="clear-filters-link"
-           hx-get="{% url 'home' %}" hx-target="#listing-grid" hx-push-url="true">
-            Clear all
-        </a>
+        <a href="{{ home_url }}?sort=newest" class="clear-filters-link">Clear all</a>
+        <button type="button" class="filters-close" data-close-mobile-filters aria-label="Close filters"><i data-lucide="x"></i></button>
     </div>
 
-    <form id="filters-form" method="get" action="{% url 'home' %}">
-        {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
-        {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
-        {% if request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %}
+    {# Every control re-queries the database via HTMX; the form also works without JavaScript. #}
+    <form id="filters-form" method="get" action="{{ target_url }}"
+          hx-get="{{ target_url }}" hx-target="#listing-grid" hx-push-url="true"
+          hx-trigger="change, submit">
+        {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
+
+        {% if not category_slug %}
+        <fieldset>
+            <legend>Category</legend>
+            <select name="category" class="rf-input" aria-label="Category">
+                <option value="">All categories</option>
+                {% for value, label in categories %}
+                <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </fieldset>
+        {% endif %}
 
         <fieldset>
             <legend>Listing Type</legend>
-            <label class="filter-label">
-                <input type="radio" name="kind" value=""
-                       {% if not request.GET.kind %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                All types
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="kind" value="sale"
-                       {% if request.GET.kind == 'sale' or request.GET.kind == 'sell' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                <span class="filter-dot sell"></span>
-                For Sale
-                <em class="filter-count">{{ type_counts.sell }}</em>
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="kind" value="exchange"
-                       {% if request.GET.kind == 'exchange' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                <span class="filter-dot exchange"></span>
-                For Exchange
-                <em class="filter-count">{{ type_counts.exchange }}</em>
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="kind" value="donation"
-                       {% if request.GET.kind == 'donation' or request.GET.kind == 'donate' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                <span class="filter-dot donate"></span>
-                For Donation
-                <em class="filter-count">{{ type_counts.donate }}</em>
-            </label>
+            <label class="filter-label"><input type="radio" name="kind" value="" {% if not filters.kind %}checked{% endif %}> All types</label>
+            <label class="filter-label"><input type="radio" name="kind" value="sell" {% if filters.kind == 'sell' %}checked{% endif %}><span class="filter-dot sell"></span> For Sale</label>
+            <label class="filter-label"><input type="radio" name="kind" value="exchange" {% if filters.kind == 'exchange' %}checked{% endif %}><span class="filter-dot exchange"></span> For Exchange</label>
+            <label class="filter-label"><input type="radio" name="kind" value="donate" {% if filters.kind == 'donate' %}checked{% endif %}><span class="filter-dot donate"></span> Free / Donation</label>
         </fieldset>
 
         <fieldset>
-            <legend>Price Range</legend>
+            <legend>Price Range (₹)</legend>
             <div class="price-range-inputs">
                 <div class="price-input-wrap">
                     <span>₹</span>
-                    <input name="min_price" type="number" min="0" step="100"
-                           value="{{ request.GET.min_price|default:'' }}"
-                           placeholder="Min"
-                           aria-label="Minimum price"
-                           hx-get="{% url 'home' %}" hx-trigger="change delay:500ms"
-                           hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
+                    <input name="min_price" type="number" min="0" step="50" inputmode="numeric"
+                           value="{{ filters.min_price|default_if_none:'' }}" placeholder="Min" aria-label="Minimum price"
+                           hx-get="{{ target_url }}" hx-include="#filters-form" hx-target="#listing-grid" hx-push-url="true" hx-trigger="input changed delay:600ms">
                 </div>
                 <span class="price-sep">–</span>
                 <div class="price-input-wrap">
                     <span>₹</span>
-                    <input name="max_price" type="number" min="0" step="100"
-                           value="{{ request.GET.max_price|default:'' }}"
-                           placeholder="Max"
-                           aria-label="Maximum price"
-                           hx-get="{% url 'home' %}" hx-trigger="change delay:500ms"
-                           hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
+                    <input name="max_price" type="number" min="0" step="50" inputmode="numeric"
+                           value="{{ filters.max_price|default_if_none:'' }}" placeholder="Max" aria-label="Maximum price"
+                           hx-get="{{ target_url }}" hx-include="#filters-form" hx-target="#listing-grid" hx-push-url="true" hx-trigger="input changed delay:600ms">
                 </div>
             </div>
         </fieldset>
 
         <fieldset>
             <legend>Condition</legend>
-            {% with cond=request.GET.condition %}
-            <label class="filter-label">
-                <input type="radio" name="condition" value=""
-                       {% if not cond %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                All conditions
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="condition" value="new"
-                       {% if cond == 'new' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                New
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="condition" value="like-new"
-                       {% if cond == 'like-new' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                Like New
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="condition" value="good"
-                       {% if cond == 'good' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                Good
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="condition" value="fair"
-                       {% if cond == 'fair' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                Fair
-            </label>
-            <label class="filter-label">
-                <input type="radio" name="condition" value="used"
-                       {% if cond == 'used' %}checked{% endif %}
-                       hx-get="{% url 'home' %}" hx-trigger="change"
-                       hx-target="#listing-grid" hx-include="#filters-form" hx-push-url="true">
-                Used
-            </label>
-            {% endwith %}
+            <label class="filter-label"><input type="radio" name="condition" value="" {% if not filters.condition %}checked{% endif %}> Any condition</label>
+            {% for value, label in conditions %}
+            <label class="filter-label"><input type="radio" name="condition" value="{{ value }}" {% if filters.condition == value %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
         </fieldset>
+
+        <fieldset>
+            <legend>Availability</legend>
+            <label class="filter-label"><input type="radio" name="availability" value="available" {% if filters.availability == 'available' %}checked{% endif %}> Available now</label>
+            <label class="filter-label"><input type="radio" name="availability" value="reserved" {% if filters.availability == 'reserved' %}checked{% endif %}> Reserved</label>
+            <label class="filter-label"><input type="radio" name="availability" value="all" {% if filters.availability == 'all' %}checked{% endif %}> Available + reserved</label>
+        </fieldset>
+
+        <noscript><button class="btn-primary" type="submit">Apply filters</button></noscript>
+        <button class="btn-primary filters-apply-mobile" type="submit" data-close-mobile-filters>Show results</button>
     </form>
 </aside>

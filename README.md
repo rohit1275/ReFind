@@ -2,171 +2,133 @@
 
 **Find it again. Give it a new beginning.**
 
-ReFind is a campus-based marketplace for pre-owned goods. It helps students buy,
-sell, exchange, donate, and reuse textbooks, academic materials, electronics,
-furniture, bicycles, sports equipment, and other university essentials within a
-trusted campus community.
+ReFind is a campus marketplace for pre-owned goods. Verified students buy (cash on
+delivery), exchange and donate textbooks, electronics, furniture, bicycles, hostel
+essentials and more — with in-person handovers on campus. ReFind never collects or
+processes money.
 
-Unlike a traditional e-commerce platform, ReFind focuses on student sellers,
-local in-person handovers, affordability, and sustainable reuse rather than
-commercial delivery and online payments.
+## Features
 
-## Project Status
+- **Accounts** — campus-email registration (domain from `ALLOWED_CAMPUS_EMAIL_DOMAIN`),
+  single-use email verification links (24 h), login with brute-force throttling,
+  "keep me signed in", password reset and change, profile with optimised avatar upload,
+  public seller profiles. Unverified accounts can browse but cannot list, order or message.
+- **Listings** — Sell / Exchange / Donate, 10 categories, 4 conditions, up to 3 photos
+  (validated by decoding pixels, ≤ 5 MB, JPG/PNG/WebP, resized to 1600 px WebP,
+  content-hashed to avoid duplicate uploads), optional document, edit/delete,
+  deactivate/reactivate, owner-only access enforced in views.
+- **Marketplace** — database-backed home sections (Recently Added, Recommended,
+  Study, Electronics, Furniture & Hostel, Bicycles & Sports, Exchange Corner, Free,
+  Affordable, Recently Viewed), category pages, PostgreSQL full-text search with
+  substring fallback, filters (category, type, condition, price, availability),
+  sorting, pagination — all via HTMX partials with pushed URLs.
+- **Cash-on-delivery orders** — Buy Now → review → choose COD → confirm. Lifecycle:
+  Pending Confirmation → Confirmed (listing reserved, competing orders auto-rejected)
+  → Ready for Handover → Cash received (seller confirms) → Completed. Payment stays
+  *Pending* until the seller marks cash received; an order cannot be completed before
+  that. My Purchases / My Sales dashboards, order detail with live status (HTMX polling).
+- **Exchange & donation requests** — offer one of your listings and/or describe the
+  offer; donation requests with an optional message.
+- **Concurrency safety** — every state change runs in `transaction.atomic()` with
+  `select_for_update()`; a partial unique index guarantees one active order per listing.
+  Real two-thread tests verify it on PostgreSQL.
+- **Wishlist** (HTMX, persistent, duplicate-proof), **messaging** (listing threads,
+  unread counts, read receipts, 5 s / 15 s HTMX polling — not WebSockets),
+  **reviews** (only after completion, one per transaction, buyer only),
+  **reports** (reason categories, one open report per student per listing).
+- **Admin dashboard** (`/dashboard/`) — live stats, report management, listing
+  moderation (remove / restore / feature), user management (verify / suspend /
+  reactivate), request monitoring, append-only moderation log.
+- **Ops** — `/healthz/` probe, WhiteNoise static files, Gunicorn, structured logging,
+  production security settings, custom 400/403/404/500 pages.
 
-The project report defines a Django-based MVP designed for implementation by a
-three-member team over one semester. The server-rendered Django MVP described
-below is still being developed.
+## Tech stack
 
-## MVP Features
+Django 6 (templates, MVT) · PostgreSQL (Neon) · Cloudinary · HTMX 2 · Lucide icons ·
+hand-written CSS design system (`static/css/site.css`, `marketplace.css`) ·
+Gunicorn + WhiteNoise. No Bootstrap, no SPA framework, no separate REST API.
 
-- Campus-email registration, verification, login, password reset, and profiles
-- Student and administrator roles
-- Listings with title, description, category, condition, price, and up to three images
-- Sell, Exchange, and Donate listing types
-- Keyword search, category and condition filters, price ranges, and sorting
-- Wishlists for saved listings
-- Listing-based buyer and seller message threads with unread indicators
-- Buy, exchange, and donation requests with status tracking
-- Listing reservation and automatic rejection of competing pending requests
-- Seller ratings and reviews after completed requests
-- Listing reports and administrator moderation
-- An administrator dashboard with platform statistics
+## Project layout
 
-Transactions are completed offline between students. ReFind facilitates
-discovery and communication but does not process payments or guarantee the
-condition or authenticity of products.
-
-## Technology Stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | Django Templates, Tailwind CSS, HTMX |
-| Backend | Python 3, Django 5, Django MVT |
-| Database | PostgreSQL |
-| Media | Cloudinary in production, local media during development |
-| Email | SMTP for verification and password reset |
-| Deployment | Render or Railway with environment-based configuration |
-| Collaboration | Git, GitHub, and VS Code |
-
-The MVP is intentionally a single Django project with server-rendered pages,
-session-based authentication, and no separate API contract. A mobile
-application and REST API are future enhancements rather than part of the
-current MVP architecture.
-
-## Architecture
-
-ReFind uses a three-tier layered MVT architecture:
-
-1. **Presentation tier** — Django Templates render responsive HTML, Tailwind CSS
-   provides styling, and HTMX adds partial updates for interactions such as
-   wishlist toggles, filtering, and inbox polling.
-2. **Application tier** — Django middleware, URL routing, forms, views, and a
-   service layer implement authentication, authorization, validation, and
-   marketplace rules.
-3. **Data tier** — PostgreSQL stores relational data. Cloudinary or local media
-   storage handles images, and SMTP handles account emails.
-
-Important transaction rules are implemented in the service layer. Accepting a
-request uses `transaction.atomic()` and `select_for_update()` to lock the
-listing, prevent double acceptance, reserve the listing, and reject other
-pending requests safely.
-
-## Django Apps
-
-| App | Responsibility |
-| --- | --- |
-| `accounts` | Registration, campus-email verification, login, profiles, roles, and statistics |
-| `listings` | Listing CRUD, images, categories, search, filters, sorting, and wishlists |
-| `messaging` | Listing-based conversations, inboxes, and unread counts |
-| `transactions` | Buy, exchange, and donation requests, status logic, locking, reviews, and reports |
-
-## Data Model
-
-The compact MVP schema uses five primary models:
-
-- **User** — account, profile, role, verification, and saved listings
-- **Listing** — product details, listing type, price, images, and availability
-- **Request** — buy, exchange, or donation request, including status and review
-- **Message** — listing-based conversation messages
-- **Report** — user reports against listings
-
-The database design includes ownership validation, check constraints, indexed
-search fields, a conditional unique constraint for duplicate pending requests,
-and row-level locking for concurrent request acceptance.
-
-## Repository Structure
-
-```text
-ReFind/
-├── server/                 # Django MVP implementation (planned/in progress)
-├── .gitignore
-└── README.md
+```
+server/
+  refind/            settings, test_settings, urls
+  listings/
+    models.py        User, Listing, Request (orders), Message, Report, ModerationAction
+    services.py      transactional order/request lifecycle
+    images.py        validation, optimisation, Cloudinary delivery URLs
+    storage.py       Cloudinary storage backend
+    views/           marketplace, auth, listings, orders, messaging, dashboard
+    management/commands/
+      seed_demo_marketplace.py   clear_demo_marketplace.py   import_listings_csv.py
+    tests/           67 tests (auth, listings, orders/concurrency, messaging, admin, seed)
+  templates/listings/  pages, partials (HTMX), dashboard/
+  static/            css, js, img
 ```
 
-## Local Development
-
-### Django MVP
-
-Once the Django project is added to `server/`, create a virtual environment,
-configure the required environment variables, install dependencies, apply
-migrations, and start the development server:
+## Run locally (Windows PowerShell)
 
 ```powershell
 cd server
-py -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+copy .env.example .env   # then fill in POSTGRES_URI / CLOUDINARY_URI, keep DEBUG=True
 python manage.py migrate
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Copy `server/.env.example` to `server/.env` for local configuration. The
-application accepts `POSTGRES_URI` and the legacy `POSTGRESS_URI` spelling,
-and falls back to SQLite when neither is present. Production configuration
-should provide PostgreSQL, media storage, SMTP credentials, the allowed campus
-email domain, and a secret key through environment variables. Never commit
-credentials or `.env` files.
+Without `POSTGRES_URI` (and with `DEBUG=True`) the app falls back to SQLite; without
+`CLOUDINARY_URI` uploads go to `server/media/`. Without `EMAIL_HOST`, verification and
+password-reset emails are printed to the console.
 
-Media uploads use Cloudinary when `CLOUDINARY_URI` is a valid
-`cloudinary://API_KEY:API_SECRET@CLOUD_NAME` URI. If it is missing or invalid,
-Django safely stores media locally. Upload fields reject files larger than 5 MB
-and non-image files.
+### Demo data (development only)
 
-## Scope and Limitations
+```powershell
+python manage.py seed_demo_marketplace --yes
+python manage.py clear_demo_marketplace --yes
+```
 
-The initial release:
+Creates 22 fictional demo students (emails on the reserved `demo.refind.test` domain,
+password `ReFind-Demo-2026` or `DEMO_PASSWORD`) and 110 listings across all categories,
+each with an original, labelled "Demo illustration" generated with Pillow. Every record
+is flagged `is_demo` and badged in the UI. The command is idempotent, refuses to run
+unless `DEBUG=True` or `ALLOW_DEMO_SEED=True`, and never creates reviews, messages or
+orders. `clear_demo_marketplace` deletes only `is_demo` records.
 
-- Serves one university community
-- Requires campus-email verification
-- Uses direct, offline student handovers and payments
-- Depends on student-created listings for product availability
-- Facilitates communication but does not guarantee product quality
+### Importing real listings
 
-## Future Scope
+```powershell
+python manage.py import_listings_csv products.csv --images-dir .\photos --dry-run
+```
 
-- Real-time chat with Django Channels and Redis
-- Multi-university support
-- Email and push notification history
-- REST API and native mobile clients
-- Two-way buyer and seller reviews
-- AI price suggestions, image similarity, recommendations, and barter matching
-- Optional UPI or payment-gateway integration
-- Campus-wide reuse analytics
+Columns: `owner_email,title,description,category,condition,listing_type,price,wanted_item_text,image1,image2,image3`.
+Owners must already exist; rows are idempotent by (owner, title); images use the same
+validation pipeline as web uploads; the command reports imported / skipped / failed rows.
 
-## Collaboration Principles
+### Tests
 
-- Keep the Django apps modular and responsibilities clearly separated.
-- Validate input and enforce ownership and authorization on the server.
-- Keep secrets outside version control.
-- Preserve listing, request, and availability consistency in database transactions.
-- Add tests for marketplace rules, permissions, search, and status transitions.
-- Use Git branches and pull requests for collaborative development.
+```powershell
+python manage.py test listings --settings=refind.test_settings
+$env:REFIND_TEST_POSTGRES="1"; python manage.py test listings --settings=refind.test_settings --keepdb
+```
 
-## Links
+The first uses in-memory SQLite (concurrency tests skipped); the second runs everything,
+including real two-thread race tests, against the configured PostgreSQL server.
 
-- [GitHub repository](https://github.com/singhharshitt/ReFind)
+## Deployment (Render / Railway)
 
-## License
+- Build: `./build.sh` (installs requirements, `collectstatic`, `migrate`)
+- Start: `gunicorn refind.wsgi:application --chdir server --bind 0.0.0.0:$PORT --workers 3`
+- Health check: `/healthz/`
+- `render.yaml` and `Procfile` are included.
 
-This project is under development. Add a project license before public
-distribution.
+Required environment variables: `DEBUG=False`, `SECRET_KEY`, `POSTGRES_URI`
+(or legacy `POSTGRESS_URI` / `DATABASE_URL`), `CLOUDINARY_URI`,
+`ALLOWED_CAMPUS_EMAIL_DOMAIN`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
+`DEFAULT_FROM_EMAIL`. Optional: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (the Render /
+Railway hostname is added automatically), `SECURE_HSTS_SECONDS`, `LOG_LEVEL`.
+See `server/.env.example`. Never commit `.env`.
+
+Run `python manage.py check --deploy` with production variables before going live.

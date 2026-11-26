@@ -9,7 +9,7 @@
         <p>Help us keep ReFind safe for everyone.</p>
     </div>
     <div class="report-listing-preview">
-        <img src="{{ listing.image_url }}" alt="{{ listing.title }}">
+        <img src="{{ listing.card_image_url }}" alt="{{ listing.title }}" width="120" height="90">
         <div>
             <strong>{{ listing.title }}</strong>
             <span>{{ listing.get_category_display }} · {{ listing.price_label }}</span>
@@ -17,9 +17,14 @@
     </div>
     <form class="listing-form" method="post" style="max-width:580px">
         {% csrf_token %}
+        <fieldset class="form-field report-reasons">
+            <legend>Reason <span class="required">*</span></legend>
+            {% for radio in form.reason_category %}<label class="filter-label">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+            {% for e in form.reason_category.errors %}<small class="form-error">{{ e }}</small>{% endfor %}
+        </fieldset>
         <div class="form-field">
             <label for="{{ form.reason.id_for_label }}">
-                What is wrong with this listing? <span class="required">*</span>
+                Details <span class="required">*</span>
             </label>
             {{ form.reason }}
             {% for e in form.reason.errors %}<small class="form-error">{{ e }}</small>{% endfor %}

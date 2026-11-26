@@ -1,0 +1,29 @@
+<div class="admin-listing-table"><table>
+    <thead><tr><th>Product</th><th>Seller</th><th>Type</th><th>Status</th><th>Listed</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for l in rows %}
+    <tr>
+        <td><a href="{% url 'listing-detail' l.pk %}" class="admin-listing-title">{{ l.title|truncatechars:38 }}</a>
+            {% if l.is_featured %}<span class="ubadge featured">Featured</span>{% endif %}
+            {% if l.is_demo %}<span class="ubadge demo">Demo</span>{% endif %}
+            {% if l.open_reports %}<span class="ubadge suspended">{{ l.open_reports }} report{{ l.open_reports|pluralize }}</span>{% endif %}</td>
+        <td>{{ l.owner.get_display_name }}</td>
+        <td>{{ l.get_listing_type_display }}</td>
+        <td><span class="req-status status-{{ l.status }}">{% if l.is_removed %}Removed{% else %}{{ l.get_status_display }}{% endif %}</span></td>
+        <td>{{ l.created_at|date:"j M" }}</td>
+        <td class="admin-row-actions">
+            <form method="post" action="{% url 'dashboard-action' %}">{% csrf_token %}
+                <input type="hidden" name="target_id" value="{{ l.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+                {% if l.is_removed %}
+                <button class="btn-tiny-primary" name="action" value="restore_listing">Restore</button>
+                {% else %}
+                {% if l.is_featured %}<button class="btn-tiny-outline" name="action" value="unfeature_listing">Unfeature</button>
+                {% elif l.status == 'available' %}<button class="btn-tiny-outline" name="action" value="feature_listing">Feature</button>{% endif %}
+                <button class="btn-tiny-danger" name="action" value="remove_listing" data-confirm="Remove this listing from the marketplace?">Remove</button>
+                {% endif %}
+            </form>
+        </td>
+    </tr>
+    {% empty %}<tr><td colspan="6" class="muted">No listings found.</td></tr>{% endfor %}
+    </tbody>
+</table></div>

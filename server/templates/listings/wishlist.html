@@ -2,62 +2,45 @@
 {% block title %}My Wishlist · ReFind{% endblock %}
 
 {% block content %}
-
-<main class="form-shell">
+<main class="form-shell wide">
     <div class="wishlist-header">
         <div>
             <p class="eyebrow">Saved for later</p>
             <h1>My Wishlist</h1>
-            <p>{{ listing_count }} saved listing{{ listing_count|pluralize }}.</p>
+            <p>{{ listing_count }} saved listing{{ listing_count|pluralize }}. Tap the heart on any item to remove it.</p>
         </div>
     </div>
 
-    <!-- Search + filter bar -->
     <div class="wishlist-toolbar">
         <form class="inline-search" method="get">
             <div class="search-box-sm">
                 <i data-lucide="search"></i>
-                <input name="q" value="{{ request.GET.q }}" placeholder="Search saved listings…" autocomplete="off">
+                <input name="q" value="{{ request.GET.q }}" placeholder="Search saved listings…" autocomplete="off" aria-label="Search saved listings">
             </div>
-            <select name="category" onchange="this.form.submit()" aria-label="Filter by category">
-                <option value="">All Categories</option>
-                <option value="books"       {% if request.GET.category == 'books' %}selected{% endif %}>Books</option>
-                <option value="electronics" {% if request.GET.category == 'electronics' %}selected{% endif %}>Electronics</option>
-                <option value="furniture"   {% if request.GET.category == 'furniture' %}selected{% endif %}>Furniture</option>
-                <option value="cycles"      {% if request.GET.category == 'cycles' %}selected{% endif %}>Cycles</option>
-                <option value="sports"      {% if request.GET.category == 'sports' %}selected{% endif %}>Sports</option>
-                <option value="essentials"  {% if request.GET.category == 'essentials' %}selected{% endif %}>Essentials</option>
-                <option value="other"       {% if request.GET.category == 'other' %}selected{% endif %}>Other</option>
+            <select name="category" onchange="this.form.submit()" aria-label="Filter by category" class="rf-input">
+                <option value="">All categories</option>
+                {% for value, label in categories %}
+                <option value="{{ value }}" {% if request.GET.category == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
             </select>
-            <select name="kind" onchange="this.form.submit()" aria-label="Filter by type">
-                <option value="">All Types</option>
-                <option value="sell" {% if request.GET.kind == 'sell' or request.GET.kind == 'sale' %}selected{% endif %}>For Sale</option>
-                <option value="exchange" {% if request.GET.kind == 'exchange' %}selected{% endif %}>Exchange</option>
-                <option value="donate" {% if request.GET.kind == 'donate' or request.GET.kind == 'donation' %}selected{% endif %}>Donation</option>
-            </select>
-            <select name="sort" onchange="this.form.submit()" aria-label="Sort">
-                <option value="recent"     {% if not request.GET.sort or request.GET.sort == 'recent' %}selected{% endif %}>Recently Saved</option>
-                <option value="price-low"  {% if request.GET.sort == 'price-low' %}selected{% endif %}>Price: Low to High</option>
-                <option value="price-high" {% if request.GET.sort == 'price-high' %}selected{% endif %}>Price: High to Low</option>
+            <select name="availability" onchange="this.form.submit()" aria-label="Availability" class="rf-input">
+                <option value="">Any status</option>
+                <option value="available" {% if request.GET.availability == 'available' %}selected{% endif %}>Still available</option>
             </select>
             <button class="btn-small-outline" type="submit">Search</button>
-            {% if request.GET.q or request.GET.category or request.GET.kind %}
-            <a class="btn-outline-sm" href="{% url 'wishlist' %}">Clear</a>
-            {% endif %}
+            {% if request.GET.q or request.GET.category or request.GET.availability %}<a class="btn-outline-sm" href="{% url 'wishlist' %}">Clear</a>{% endif %}
         </form>
     </div>
 
     {% if listings %}
     <div class="listing-grid">
-        {% for listing in listings %}
-        {% include "listings/partials/listing_card.html" with listing=listing %}
-        {% endfor %}
+        {% for listing in listings %}{% include "listings/partials/listing_card.html" %}{% endfor %}
     </div>
     {% else %}
     <div class="empty-state large">
         <i data-lucide="heart"></i>
-        <h3>Your wishlist is empty</h3>
-        <p>Save listings you want to revisit by clicking the heart on any item.</p>
+        <h3>{% if request.GET.q or request.GET.category %}No saved items match{% else %}Your wishlist is empty{% endif %}</h3>
+        <p>Save listings you want to revisit by tapping the heart on any item.</p>
         <a class="btn-primary" href="{% url 'home' %}">Browse listings</a>
     </div>
     {% endif %}

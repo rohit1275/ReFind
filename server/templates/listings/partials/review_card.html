@@ -1,0 +1,15 @@
+{% load refind_tags %}
+<article class="review-card">
+    <div class="review-header">
+        <span class="review-avatar">{{ review.requester.avatar_initials|default:"U" }}</span>
+        <div>
+            <strong>{{ review.requester.get_display_name }}</strong>
+            <div class="review-stars" aria-label="Rated {{ review.rating }} out of 5">
+                {% for filled in review.rating|stars %}<i data-lucide="star" class="{% if filled %}star-filled{% endif %}"></i>{% endfor %}
+            </div>
+        </div>
+        <time class="review-date">{{ review.reviewed_at|default:review.updated_at|date:"M Y" }}</time>
+    </div>
+    <p class="review-item">for {{ review.listing.title }}</p>
+    {% if review.review_text %}<p class="review-text">{{ review.review_text }}</p>{% endif %}
+</article>

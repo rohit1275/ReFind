@@ -1,216 +1,121 @@
 {% extends "listings/layouts/main_layout.html" %}
-{% block title %}Requests · ReFind{% endblock %}
+{% load refind_tags humanize %}
+{% block title %}{% for key, meta in tabs.items %}{% if key == tab %}{{ meta.0 }}{% endif %}{% endfor %} · ReFind{% endblock %}
 
 {% block content %}
-
 <main class="form-shell requests-shell">
     <div class="page-heading">
-        <p class="eyebrow">Marketplace activity</p>
-        <h1>Requests</h1>
-        <p>Track requests you sent and manage requests on your listings.</p>
+        <p class="eyebrow">Orders &amp; requests</p>
+        <h1>{% for key, meta in tabs.items %}{% if key == tab %}{{ meta.0 }}{% endif %}{% endfor %}</h1>
+        <p>{% for key, meta in tabs.items %}{% if key == tab %}{{ meta.1 }}{% endif %}{% endfor %}. All payments are cash on delivery at an in-person handover.</p>
     </div>
 
-    <!-- Tabs -->
     <div class="req-tabs" role="tablist">
-        <a href="?tab=sent"
-           class="req-tab {% if tab == 'sent' or not tab %}active{% endif %}"
-           role="tab" aria-selected="{% if tab == 'sent' or not tab %}true{% else %}false{% endif %}">
-            <i data-lucide="send"></i> Sent Requests
-            <span class="tab-count">{{ submitted.count }}</span>
+        {% for key, meta in tabs.items %}
+        <a href="{% url 'requests-dashboard' %}?tab={{ key }}" role="tab"
+           class="req-tab{% if tab == key %} active{% endif %}" aria-selected="{% if tab == key %}true{% else %}false{% endif %}">
+            {{ meta.0 }}
+            {% for k, n in counts.items %}{% if k == key and n %}<span class="tab-count" title="Open">{{ n }}</span>{% endif %}{% endfor %}
         </a>
-        <a href="?tab=received"
-           class="req-tab {% if tab == 'received' %}active{% endif %}"
-           role="tab" aria-selected="{% if tab == 'received' %}true{% else %}false{% endif %}">
-            <i data-lucide="inbox"></i> Received Requests
-            <span class="tab-count">{{ received.count }}</span>
-        </a>
+        {% endfor %}
     </div>
 
-    <!-- Sent requests tab -->
-    <div class="req-panel {% if tab == 'sent' or not tab %}active{% endif %}" id="panel-sent" role="tabpanel">
-        {% if submitted %}
-        <div class="request-list">
-            {% for item in submitted %}
-            <article class="request-card">
-                <div class="req-card-image">
-                    <a href="{% url 'listing-detail' item.listing.pk %}">
-                        <img src="{{ item.listing.image_url }}" alt="{{ item.listing.title }}">
-                    </a>
-                </div>
-                <div class="req-card-body">
-                    <div class="req-card-top">
-                        <div>
-                            <span class="req-type-badge type-{{ item.listing.listing_type }}">
-                                {% if item.listing.listing_type == 'sell' %}<i data-lucide="shopping-bag"></i> Buy Request
-                                {% elif item.listing.listing_type == 'exchange' %}<i data-lucide="repeat-2"></i> Exchange Request
-                                {% else %}<i data-lucide="gift"></i> Donation Request{% endif %}
-                            </span>
-                            <h3><a href="{% url 'listing-detail' item.listing.pk %}">{{ item.listing.title }}</a></h3>
-                            <p class="req-seller">Seller: <strong>{{ item.listing.owner.get_display_name }}</strong></p>
-                        </div>
-                        <div class="req-meta">
-                            <span class="req-status status-{{ item.status }}">{{ item.get_status_display }}</span>
-                            <time>{{ item.created_at|date:"M j, Y" }}</time>
-                        </div>
+    <div class="status-filter-tabs">
+        <a class="status-tab{% if not status_filter %} active{% endif %}" href="?{% query_with status='' page='' %}">All</a>
+        <a class="status-tab{% if status_filter == 'open' %} active{% endif %}" href="?{% query_with status='open' page='' %}">Open</a>
+        <a class="status-tab{% if status_filter == 'pending' %} active{% endif %}" href="?{% query_with status='pending' page='' %}">{% if tab == 'purchases' or tab == 'sales' %}Pending confirmation{% else %}Pending{% endif %}</a>
+        <a class="status-tab{% if status_filter == 'accepted' %} active{% endif %}" href="?{% query_with status='accepted' page='' %}">{% if tab == 'purchases' or tab == 'sales' %}Confirmed{% else %}Accepted{% endif %}</a>
+        <a class="status-tab{% if status_filter == 'ready' %} active{% endif %}" href="?{% query_with status='ready' page='' %}">Ready for handover</a>
+        <a class="status-tab{% if status_filter == 'completed' %} active{% endif %}" href="?{% query_with status='completed' page='' %}">Completed</a>
+        <a class="status-tab{% if status_filter == 'rejected' %} active{% endif %}" href="?{% query_with status='rejected' page='' %}">Rejected</a>
+        <a class="status-tab{% if status_filter == 'cancelled' %} active{% endif %}" href="?{% query_with status='cancelled' page='' %}">Cancelled</a>
+    </div>
+
+    {% if items %}
+    <div class="request-list">
+        {% for item in items %}
+        <article class="request-card">
+            <a class="req-card-image" href="{% url 'listing-detail' item.listing.pk %}">
+                <img src="{{ item.listing.card_image_url }}" alt="{{ item.listing.title }}" width="480" height="360" loading="lazy">
+            </a>
+            <div class="req-card-body">
+                <div class="req-card-top">
+                    <div>
+                        <span class="req-type-badge type-{{ item.listing.listing_type }}">{{ item.get_kind_label }} #{{ item.pk }}</span>
+                        <h3><a href="{% url 'request-detail' item.pk %}">{{ item.listing.title }}</a></h3>
+                        <p class="req-seller">
+                            {% if is_seller_tab %}{% if tab == 'sales' %}Buyer{% else %}From{% endif %}: <strong>{{ item.requester.get_display_name }}</strong>
+                            {% else %}Seller: <strong>{{ item.listing.owner.get_display_name }}</strong>{% endif %}
+                            · {{ item.created_at|date:"j M Y" }}
+                        </p>
                     </div>
-
-                    {% if item.message %}
-                    <p class="req-message">"{{ item.message }}"</p>
-                    {% endif %}
-
-                    {% if item.offered_listing %}
-                    <div class="req-offered">
-                        <i data-lucide="repeat-2"></i>
-                        Offering: <a href="{% url 'listing-detail' item.offered_listing.pk %}">{{ item.offered_listing.title }}</a>
-                    </div>
-                    {% endif %}
-
-                    <div class="req-card-actions">
-                        <a class="btn-small-outline" href="{% url 'start-conversation' item.listing.pk %}">
-                            <i data-lucide="message-square"></i> Message Seller
-                        </a>
-
-                        {% if item.status == 'pending' %}
-                        <form method="post" action="{% url 'request-action' item.pk 'cancel' %}">
-                            {% csrf_token %}
-                            <button class="btn-small-danger" type="submit"
-                                    onclick="return confirm('Cancel this request?')">
-                                <i data-lucide="x"></i> Cancel Request
-                            </button>
-                        </form>
-                        {% elif item.status == 'accepted' %}
-                        <form method="post" action="{% url 'request-action' item.pk 'complete' %}">
-                            {% csrf_token %}
-                            <button class="btn-small-primary" type="submit">
-                                <i data-lucide="check"></i> Mark Completed
-                            </button>
-                        </form>
-                        <form method="post" action="{% url 'request-action' item.pk 'cancel' %}">
-                            {% csrf_token %}
-                            <button class="btn-small-danger" type="submit"
-                                    onclick="return confirm('Cancel this accepted request? The listing will become available again.')">
-                                <i data-lucide="x"></i> Cancel
-                            </button>
-                        </form>
-                        {% elif item.status == 'completed' and not item.rating %}
-                        <details class="review-details">
-                            <summary class="btn-small-outline">
-                                <i data-lucide="star"></i> Rate Seller
-                            </summary>
-                            <form class="review-form-panel" method="post" action="{% url 'review-request' item.pk %}">
-                                {% csrf_token %}
-                                <div class="star-rating-input" role="group" aria-label="Rating">
-                                    {% for n in "54321" %}
-                                    <label class="star-label">
-                                        <input type="radio" name="rating" value="{{ n }}" required>
-                                        <i data-lucide="star"></i>
-                                    </label>
-                                    {% endfor %}
-                                </div>
-                                <textarea name="review_text" rows="2" placeholder="Write a review (optional)…" class="review-textarea"></textarea>
-                                <button class="btn-small-primary" type="submit">Submit Rating</button>
-                            </form>
-                        </details>
-                        {% elif item.status == 'completed' and item.rating %}
-                        <div class="submitted-rating">
-                            <i data-lucide="star"></i>
-                            You rated {{ item.listing.owner.get_display_name }} {{ item.rating }}/5
-                        </div>
+                    <div class="req-meta">
+                        <span class="req-status status-{{ item.status }}">{{ item.status_label }}</span>
+                        {% if item.is_order %}
+                        <span class="pay-status pay-{{ item.payment_status }}">COD · {{ item.get_payment_status_display }}</span>
+                        <strong class="req-price">₹{{ item.agreed_price|floatformat:0|intcomma }}</strong>
                         {% endif %}
                     </div>
                 </div>
-            </article>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <i data-lucide="send"></i>
-            <p>You haven't sent any requests yet.</p>
-            <a class="btn-primary" href="{% url 'home' %}">Browse listings</a>
-        </div>
-        {% endif %}
-    </div>
+                {% if item.message %}<p class="req-message">“{{ item.message|truncatechars:140 }}”</p>{% endif %}
+                {% if item.offered_listing %}<p class="req-offered"><i data-lucide="repeat-2"></i> Offering: <a href="{% url 'listing-detail' item.offered_listing.pk %}">{{ item.offered_listing.title }}</a></p>{% endif %}
 
-    <!-- Received requests tab -->
-    <div class="req-panel {% if tab == 'received' %}active{% endif %}" id="panel-received" role="tabpanel">
-        {% if received %}
-        <div class="request-list">
-            {% for item in received %}
-            <article class="request-card">
-                <div class="req-card-image">
-                    <a href="{% url 'listing-detail' item.listing.pk %}">
-                        <img src="{{ item.listing.image_url }}" alt="{{ item.listing.title }}">
-                    </a>
-                </div>
-                <div class="req-card-body">
-                    <div class="req-card-top">
-                        <div>
-                            <span class="req-type-badge type-{{ item.listing.listing_type }}">
-                                {% if item.listing.listing_type == 'sell' %}<i data-lucide="shopping-bag"></i> Purchase Request
-                                {% elif item.listing.listing_type == 'exchange' %}<i data-lucide="repeat-2"></i> Exchange Proposal
-                                {% else %}<i data-lucide="gift"></i> Donation Request{% endif %}
-                            </span>
-                            <h3>
-                                From <strong>{{ item.requester.get_display_name }}</strong>
-                                for <a href="{% url 'listing-detail' item.listing.pk %}">{{ item.listing.title }}</a>
-                            </h3>
-                        </div>
-                        <div class="req-meta">
-                            <span class="req-status status-{{ item.status }}">{{ item.get_status_display }}</span>
-                            <time>{{ item.created_at|date:"M j, Y" }}</time>
-                        </div>
-                    </div>
-
-                    {% if item.message %}
-                    <p class="req-message">"{{ item.message }}"</p>
-                    {% endif %}
-
-                    {% if item.offered_listing %}
-                    <div class="req-offered">
-                        <i data-lucide="repeat-2"></i>
-                        They are offering: <a href="{% url 'listing-detail' item.offered_listing.pk %}">{{ item.offered_listing.title }}</a>
-                        ({{ item.offered_listing.price_label }})
-                    </div>
-                    {% endif %}
-
-                    <div class="req-card-actions">
-                        <a class="btn-small-outline" href="{% url 'message-thread' item.listing.pk item.requester.pk %}">
-                            <i data-lucide="message-square"></i> Message
-                        </a>
-
+                <div class="req-card-actions">
+                    <a class="btn-small-primary" href="{% url 'request-detail' item.pk %}"><i data-lucide="eye"></i> View details</a>
+                    {% if is_seller_tab %}
+                    <a class="btn-small-outline" href="{% url 'message-thread' item.listing.pk item.requester_id %}"><i data-lucide="message-square"></i> Message</a>
                         {% if item.status == 'pending' %}
-                        <form method="post" action="{% url 'request-action' item.pk 'accept' %}">
-                            {% csrf_token %}
-                            <button class="btn-small-primary" type="submit">
-                                <i data-lucide="check"></i> Accept
-                            </button>
-                        </form>
-                        <form method="post" action="{% url 'request-action' item.pk 'reject' %}">
-                            {% csrf_token %}
-                            <button class="btn-small-danger" type="submit">
-                                <i data-lucide="x"></i> Reject
-                            </button>
-                        </form>
+                        <form method="post" action="{% url 'request-action' item.pk 'accept' %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="btn-small-primary" type="submit"><i data-lucide="check"></i> {% if item.is_order %}Confirm{% else %}Accept{% endif %}</button></form>
+                        <form method="post" action="{% url 'request-action' item.pk 'reject' %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="btn-small-danger" type="submit" data-confirm="Decline this request?"><i data-lucide="x"></i> Reject</button></form>
                         {% elif item.status == 'accepted' %}
-                        <form method="post" action="{% url 'request-action' item.pk 'complete' %}">
-                            {% csrf_token %}
-                            <button class="btn-small-primary" type="submit">
-                                <i data-lucide="check-check"></i> Mark Completed
-                            </button>
-                        </form>
+                        <form method="post" action="{% url 'request-action' item.pk 'ready' %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="btn-small-outline" type="submit"><i data-lucide="package-check"></i> Ready for handover</button></form>
                         {% endif %}
-                    </div>
+                        {% if item.is_order and item.payment_status == 'pending' %}{% if item.status == 'accepted' or item.status == 'ready' %}
+                        <form method="post" action="{% url 'request-action' item.pk 'paid' %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="btn-small-outline" type="submit" data-confirm="Confirm you received the cash from the buyer?"><i data-lucide="banknote"></i> Mark payment received</button></form>
+                        {% endif %}{% endif %}
+                        {% if item.status == 'accepted' or item.status == 'ready' %}{% if not item.is_order or item.payment_status == 'paid' %}
+                        <form method="post" action="{% url 'request-action' item.pk 'complete' %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="btn-small-primary" type="submit"><i data-lucide="check-check"></i> Complete handover</button></form>
+                        {% endif %}{% endif %}
+                    {% else %}
+                    <a class="btn-small-outline" href="{% url 'start-conversation' item.listing.pk %}"><i data-lucide="message-square"></i> Contact seller</a>
+                        {% if item.is_open and item.payment_status != 'paid' %}
+                        <form method="post" action="{% url 'request-action' item.pk 'cancel' %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="btn-small-danger" type="submit" data-confirm="Cancel this {{ item.get_kind_label|lower }}?"><i data-lucide="x"></i> Cancel</button></form>
+                        {% endif %}
+                        {% if item.can_review %}<a class="btn-small-outline" href="{% url 'request-detail' item.pk %}#review"><i data-lucide="star"></i> Rate seller</a>{% endif %}
+                    {% endif %}
                 </div>
-            </article>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <i data-lucide="inbox"></i>
-            <p>No requests received yet.</p>
-            <a class="btn-primary" href="{% url 'listing-create' %}">Create a listing</a>
-        </div>
-        {% endif %}
+            </div>
+        </article>
+        {% endfor %}
     </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="pagination" aria-label="Pages">
+        {% if page_obj.has_previous %}<a class="page-btn" href="?{% query_with page=page_obj.previous_page_number %}"><i data-lucide="chevron-left"></i></a>{% endif %}
+        <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="page-btn" href="?{% query_with page=page_obj.next_page_number %}"><i data-lucide="chevron-right"></i></a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="empty-state large">
+        <i data-lucide="{% if tab == 'purchases' %}shopping-bag{% elif tab == 'sales' %}banknote{% else %}inbox{% endif %}"></i>
+        <h3>{% if status_filter %}Nothing with this status{% elif tab == 'purchases' %}No purchases yet{% elif tab == 'sales' %}No orders on your listings yet{% elif tab == 'sent' %}No requests sent yet{% else %}No incoming requests yet{% endif %}</h3>
+        <p>{% if tab == 'purchases' or tab == 'sent' %}Browse the marketplace to find something you need.{% else %}List an item so other students can find it.{% endif %}</p>
+        {% if tab == 'purchases' or tab == 'sent' %}<a class="btn-primary" href="{% url 'home' %}">Browse listings</a>
+        {% else %}<a class="btn-primary" href="{% url 'listing-create' %}">Create a listing</a>{% endif %}
+    </div>
+    {% endif %}
 </main>
 {% endblock %}

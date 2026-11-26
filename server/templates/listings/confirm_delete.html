@@ -9,7 +9,7 @@
     </div>
     <div class="confirm-delete-card">
         <div class="confirm-listing-preview">
-            <img src="{{ listing.image_url }}" alt="{{ listing.title }}">
+            <img src="{{ listing.card_image_url }}" alt="{{ listing.title }}" width="480" height="360">
             <div>
                 <strong>{{ listing.title }}</strong>
                 <span>{{ listing.get_category_display }} · {{ listing.price_label }}</span>
@@ -17,16 +17,20 @@
         </div>
         <p class="confirm-warning">
             <i data-lucide="alert-triangle"></i>
-            This action cannot be undone. The listing and all associated messages and requests will be permanently deleted.
+            This cannot be undone. The listing, its photos, and its messages and request history will be permanently deleted.
         </p>
         <div class="confirm-actions">
             <a class="btn-outline" href="{% url 'listing-detail' listing.pk %}">Keep Listing</a>
+            {% if has_active_request %}
+            <p class="notice notice-danger">This listing has a confirmed request. Cancel or complete it before deleting.</p>
+            {% else %}
             <form method="post">
                 {% csrf_token %}
                 <button class="btn-danger" type="submit">
                     <i data-lucide="trash-2"></i> Yes, Delete Listing
                 </button>
             </form>
+            {% endif %}
         </div>
     </div>
 </main>

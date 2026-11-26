@@ -1,0 +1,76 @@
+{% extends "listings/dashboard/base.html" %}
+{% block dash_title %}Overview{% endblock %}
+{% block dash_content %}
+<div class="admin-topbar"><div><h1>Admin Dashboard</h1><p>Live figures from the database.</p></div></div>
+
+<div class="admin-stats-grid">
+    <div class="admin-stat-card"><div class="stat-icon users-icon"><i data-lucide="users"></i></div><div class="stat-body">
+        <strong>{{ stats.users.total }}</strong><span>Registered students</span><small>{{ stats.users.verified }} verified · {{ stats.users.suspended }} suspended{% if stats.users.demo %} · {{ stats.users.demo }} demo{% endif %}</small></div></div>
+    <div class="admin-stat-card"><div class="stat-icon listings-icon"><i data-lucide="package"></i></div><div class="stat-body">
+        <strong>{{ stats.listings.active }}</strong><span>Active listings</span><small>{{ stats.listings.available }} available · {{ stats.listings.reserved }} reserved · {{ stats.listings.total }} total</small></div></div>
+    <div class="admin-stat-card"><div class="stat-icon requests-icon"><i data-lucide="repeat-2"></i></div><div class="stat-body">
+        <strong>{{ stats.requests.completed }}</strong><span>Completed transactions</span><small>{{ stats.requests.pending }} pending · {{ stats.requests.active }} in progress · {{ stats.requests.cod_paid }} COD paid</small></div></div>
+    <div class="admin-stat-card"><div class="stat-icon reports-icon"><i data-lucide="flag"></i></div><div class="stat-body">
+        <strong>{{ stats.open_reports }}</strong><span>Open reports</span><small>{{ stats.reported_listings }} listing{{ stats.reported_listings|pluralize }} reported</small></div></div>
+</div>
+
+<div class="admin-two-col">
+    <section class="admin-section">
+        <div class="admin-section-header"><h2><i data-lucide="flag"></i> Open reports</h2><a href="{% url 'dashboard-reports' %}" class="admin-view-all">Manage →</a></div>
+        {% for report in recent_reports %}
+        <div class="admin-report-card">
+            <div class="report-info">
+                <strong><a href="{% url 'listing-detail' report.listing_id %}">{{ report.listing.title|truncatechars:40 }}</a></strong>
+                <span>{{ report.get_reason_category_display }} · by {{ report.reporter.get_display_name }} · {{ report.created_at|timesince }} ago</span>
+                <p>{{ report.reason|truncatechars:90 }}</p>
+            </div>
+        </div>
+        {% empty %}
+        <div class="empty-state"><i data-lucide="shield-check"></i><p>No open reports.</p></div>
+        {% endfor %}
+    </section>
+
+    <section class="admin-section">
+        <div class="admin-section-header"><h2><i data-lucide="pie-chart"></i> Listings by category</h2></div>
+        <div class="type-breakdown">
+            {% for c in categories %}
+            <div class="type-row">
+                <span class="type-label">{{ c.label }}</span>
+                <div class="type-bar-wrap"><div class="type-bar" style="width: {{ c.pct }}%"></div></div>
+                <span class="type-count" title="{{ c.available }} available">{{ c.total }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="muted small">Categories are fixed in code (Listing.Category) so filters and URLs stay stable.</p>
+    </section>
+</div>
+
+<div class="admin-two-col">
+    <section class="admin-section">
+        <div class="admin-section-header"><h2><i data-lucide="activity"></i> Recent orders &amp; requests</h2><a href="{% url 'dashboard-requests' %}" class="admin-view-all">All →</a></div>
+        <div class="admin-listing-table"><table>
+            <thead><tr><th>#</th><th>Listing</th><th>Requester</th><th>Status</th><th>When</th></tr></thead>
+            <tbody>
+            {% for r in recent_requests %}
+            <tr><td><a href="{% url 'request-detail' r.pk %}">{{ r.pk }}</a></td><td>{{ r.listing.title|truncatechars:28 }}</td><td>{{ r.requester.get_display_name }}</td>
+                <td><span class="req-status status-{{ r.status }}">{{ r.status_label }}</span></td><td>{{ r.created_at|timesince }} ago</td></tr>
+            {% empty %}<tr><td colspan="5" class="muted">No requests yet.</td></tr>{% endfor %}
+            </tbody></table></div>
+    </section>
+    <section class="admin-section">
+        <div class="admin-section-header"><h2><i data-lucide="scroll-text"></i> Moderation log</h2></div>
+        <ul class="activity-list">
+            {% for a in recent_actions %}
+            <li><strong>{{ a.actor.get_display_name|default:"System" }}</strong> {{ a.get_action_display|lower }}
+                {% if a.listing %}“{{ a.listing.title|truncatechars:30 }}”{% elif a.target_user %}{{ a.target_user.email }}{% endif %}
+                {% if a.note %}<em>— {{ a.note }}</em>{% endif %}<small>{{ a.created_at|timesince }} ago</small></li>
+            {% empty %}<li class="muted">No moderation actions recorded yet.</li>{% endfor %}
+        </ul>
+    </section>
+</div>
+
+<section class="admin-section">
+    <div class="admin-section-header"><h2><i data-lucide="package"></i> Latest listings</h2><a href="{% url 'dashboard-listings' %}" class="admin-view-all">Moderate →</a></div>
+    {% include "listings/dashboard/_listing_table.html" with rows=recent_listings %}
+</section>
+{% endblock %}

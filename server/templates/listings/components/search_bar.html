@@ -1,51 +1,23 @@
+{% load refind_tags %}
 <div class="search-row">
-    <form class="search-box"
-          hx-get="{% url 'home' %}"
-          hx-trigger="submit, keyup[key=='Enter']"
-          hx-target="#listing-grid"
-          hx-push-url="true"
-          hx-include="#filters-form"
-          role="search">
+    <form class="search-box" method="get" action="{% url 'home' %}" role="search">
         <i data-lucide="search" aria-hidden="true"></i>
-        <input name="q"
-               value="{{ request.GET.q }}"
-               type="search"
-               placeholder="Search for books, laptops, cycle, etc…"
-               aria-label="Search listings"
-               autocomplete="off">
-        <button type="submit" class="search-kbd-hint" aria-label="Search">
-            <span>Search</span>
-        </button>
+        <input name="q" value="{{ filters.q }}" type="search" maxlength="100"
+               placeholder="Search textbooks, laptops, cycles, lamps…" aria-label="Search listings" autocomplete="off">
+        {% if filters.category %}<input type="hidden" name="category" value="{{ filters.category }}">{% endif %}
+        {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
+        <button type="submit" class="search-kbd-hint" aria-label="Search"><span>Search</span></button>
     </form>
 
     <nav class="category-quick" aria-label="Browse by category">
-        <a href="{% url 'home' %}"
-           class="cat-link{% if not request.GET.category and not request.GET.kind %} active{% endif %}">
+        <a href="{% url 'home' %}{% if browsing %}?sort=newest{% endif %}"
+           class="cat-link{% if not filters.category %} active{% endif %}">
             <i data-lucide="layout-grid"></i><span>All</span>
         </a>
-        <a href="{% url 'home' %}?category=books"
-           class="cat-link{% if request.GET.category == 'books' %} active{% endif %}">
-            <i data-lucide="book-open"></i><span>Books</span>
+        {% for value, label in categories %}
+        <a href="{% url 'category' value %}" class="cat-link{% if filters.category == value %} active{% endif %}">
+            <i data-lucide="{{ value|category_icon }}"></i><span>{{ label }}</span>
         </a>
-        <a href="{% url 'home' %}?category=electronics"
-           class="cat-link{% if request.GET.category == 'electronics' %} active{% endif %}">
-            <i data-lucide="laptop"></i><span>Electronics</span>
-        </a>
-        <a href="{% url 'home' %}?category=furniture"
-           class="cat-link{% if request.GET.category == 'furniture' %} active{% endif %}">
-            <i data-lucide="armchair"></i><span>Furniture</span>
-        </a>
-        <a href="{% url 'home' %}?category=cycles"
-           class="cat-link{% if request.GET.category == 'cycles' %} active{% endif %}">
-            <i data-lucide="bike"></i><span>Cycles</span>
-        </a>
-        <a href="{% url 'home' %}?category=sports"
-           class="cat-link{% if request.GET.category == 'sports' %} active{% endif %}">
-            <i data-lucide="dumbbell"></i><span>Sports</span>
-        </a>
-        <a href="{% url 'home' %}?category=essentials"
-           class="cat-link{% if request.GET.category == 'essentials' %} active{% endif %}">
-            <i data-lucide="shirt"></i><span>Essentials</span>
-        </a>
+        {% endfor %}
     </nav>
 </div>

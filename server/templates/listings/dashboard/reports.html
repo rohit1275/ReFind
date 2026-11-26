@@ -1,0 +1,41 @@
+{% extends "listings/dashboard/base.html" %}
+{% block dash_title %}Reports{% endblock %}
+{% block dash_content %}
+<div class="admin-topbar"><div><h1>Report management</h1><p>Investigate reported listings, then dismiss, resolve, or remove.</p></div></div>
+<div class="status-filter-tabs">
+    {% for value, label in statuses %}<a class="status-tab{% if status == value %} active{% endif %}" href="?status={{ value }}">{{ label }}</a>{% endfor %}
+    <a class="status-tab{% if status == 'all' %} active{% endif %}" href="?status=all">All</a>
+</div>
+{% for report in page_obj %}
+<article class="admin-report-card full">
+    <div class="report-info">
+        <strong><a href="{% url 'listing-detail' report.listing_id %}">{{ report.listing.title }}</a>
+            <span class="req-status status-{{ report.listing.status }}">{% if report.listing.is_removed %}Removed{% else %}{{ report.listing.get_status_display }}{% endif %}</span></strong>
+        <span>{{ report.get_reason_category_display }} · reported by {{ report.reporter.get_display_name }} ({{ report.reporter.email }}) · {{ report.created_at|date:"j M Y, g:i A" }}</span>
+        <span>Seller: <a href="{% url 'seller-profile' report.listing.owner_id %}">{{ report.listing.owner.get_display_name }}</a> ({{ report.listing.owner.email }})</span>
+        <p>{{ report.reason }}</p>
+        {% if report.status != 'open' %}<small class="muted">{{ report.get_status_display }} by {{ report.resolved_by.get_display_name|default:"—" }} on {{ report.resolved_at|date:"j M Y" }}{% if report.resolution_note %}: {{ report.resolution_note }}{% endif %}</small>{% endif %}
+    </div>
+    {% if report.status == 'open' %}
+    <div class="report-actions-col">
+        <form class="report-actions" method="post" action="{% url 'dashboard-action' %}">{% csrf_token %}
+            <input type="hidden" name="target_id" value="{{ report.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input class="rf-input" name="note" maxlength="255" placeholder="Moderator note (optional)" aria-label="Moderator note">
+            <button class="btn-small-outline" name="action" value="dismiss_report">Dismiss</button>
+            <button class="btn-small-primary" name="action" value="resolve_report">Resolve</button>
+            {% if not report.listing.is_removed %}<button class="btn-small-danger" name="action" value="remove_reported_listing" data-confirm="Remove this listing and resolve its reports?">Remove listing</button>{% endif %}
+        </form>
+        {% if report.listing.owner.is_active and not report.listing.owner.is_moderator %}
+        <form method="post" action="{% url 'dashboard-action' %}">{% csrf_token %}
+            <input type="hidden" name="target_id" value="{{ report.listing.owner_id }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn-tiny-danger" name="action" value="suspend_user" data-confirm="Suspend this seller? They will not be able to sign in.">Suspend seller</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</article>
+{% empty %}
+<div class="empty-state"><i data-lucide="shield-check"></i><p>No reports with this status.</p></div>
+{% endfor %}
+{% include "listings/dashboard/_pagination.html" %}
+{% endblock %}

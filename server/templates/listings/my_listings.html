@@ -32,10 +32,10 @@
         <article class="my-listing-card">
             <div class="my-listing-img">
                 <a href="{% url 'listing-detail' listing.pk %}">
-                    <img src="{{ listing.image_url }}" alt="{{ listing.title }}">
+                    <img src="{{ listing.card_image_url }}" alt="{{ listing.title }}" width="480" height="360" loading="lazy">
                 </a>
                 <span class="listing-kind {{ listing.kind }}">{{ listing.kind_label }}</span>
-                <span class="my-listing-status status-{{ listing.status }}">{{ listing.get_status_display }}</span>
+                <span class="my-listing-status status-{{ listing.status }}">{% if listing.is_removed %}Removed by moderator{% else %}{{ listing.get_status_display }}{% endif %}</span>
             </div>
             <div class="my-listing-body">
                 <h3><a href="{% url 'listing-detail' listing.pk %}">{{ listing.title }}</a></h3>
@@ -49,14 +49,17 @@
                         <i data-lucide="eye"></i> View
                     </a>
                     {% if listing.status == 'available' %}
-                    <form method="post" action="{% url 'listing-unavailable' listing.pk %}">
-                        {% csrf_token %}
-                        <button class="btn-small-outline" type="submit">
-                            <i data-lucide="eye-off"></i>
-                        </button>
+                    <form method="post" action="{% url 'listing-set-status' listing.pk 'inactive' %}">{% csrf_token %}
+                        <button class="btn-small-outline" type="submit" title="Deactivate"><i data-lucide="eye-off"></i> Deactivate</button>
                     </form>
+                    {% elif listing.status == 'inactive' and not listing.is_removed %}
+                    <form method="post" action="{% url 'listing-set-status' listing.pk 'available' %}">{% csrf_token %}
+                        <button class="btn-small-outline" type="submit" title="Reactivate"><i data-lucide="eye"></i> Reactivate</button>
+                    </form>
+                    {% elif listing.status == 'reserved' %}
+                    <a class="btn-small-outline" href="{% url 'requests-dashboard' %}?tab={% if listing.listing_type == 'sell' %}sales{% else %}received{% endif %}&status=open"><i data-lucide="clock"></i> Manage order</a>
                     {% endif %}
-                    <a class="btn-small-danger" href="{% url 'listing-delete' listing.pk %}">
+                    <a class="btn-small-danger" href="{% url 'listing-delete' listing.pk %}" aria-label="Delete {{ listing.title }}">
                         <i data-lucide="trash-2"></i>
                     </a>
                 </div>

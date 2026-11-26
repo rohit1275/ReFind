@@ -1,0 +1,3 @@
+<b class="badge" id="nav-unread" hx-swap-oob="true"{% if not unread_messages %} hidden{% endif %}>{{ unread_messages }}</b>
+<span class="icon-count" id="nav-pending" hx-swap-oob="true"{% if not pending_received %} hidden{% endif %}>{{ pending_received }}</span>
+<span class="icon-count" id="nav-wishlist" hx-swap-oob="true"{% if not wishlist_count %} hidden{% endif %}>{{ wishlist_count }}</span>

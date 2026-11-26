@@ -1,0 +1,13 @@
+{% if send_error %}<div class="thread-error" role="alert">{{ send_error }}</div>{% endif %}
+{% for msg in thread %}
+    {% ifchanged msg.sent_at.date %}<div class="thread-day"><span>{{ msg.sent_at|date:"D, j M Y" }}</span></div>{% endifchanged %}
+    <div class="message-bubble{% if msg.sender_id == user.id %} mine{% endif %}">
+        <p>{{ msg.body|linebreaksbr }}</p>
+        <time class="msg-time" datetime="{{ msg.sent_at|date:'c' }}">{{ msg.sent_at|date:"g:i A" }}{% if msg.sender_id == user.id %} · {% if msg.is_read %}Read{% else %}Sent{% endif %}{% endif %}</time>
+    </div>
+{% empty %}
+    <div class="thread-empty">
+        <i data-lucide="message-square"></i>
+        <p>Start the conversation — ask about condition, pickup time or a meeting spot.</p>
+    </div>
+{% endfor %}

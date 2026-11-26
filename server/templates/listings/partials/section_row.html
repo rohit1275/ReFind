@@ -1,0 +1,14 @@
+<section class="market-section" aria-labelledby="sec-{{ key }}">
+    <div class="section-head">
+        <div>
+            <h2 id="sec-{{ key }}">{{ title }}</h2>
+            {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+        </div>
+        {% if link %}<a class="section-link" href="{% url 'home' %}{{ link }}">See all <i data-lucide="arrow-right"></i></a>{% endif %}
+    </div>
+    <div class="section-scroller">
+        {% for listing in items %}
+            {% include "listings/partials/listing_card.html" %}
+        {% endfor %}
+    </div>
+</section>
