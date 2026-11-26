@@ -2,17 +2,19 @@
 
 **Find it again. Give it a new beginning.**
 
-ReFind is a campus marketplace for pre-owned goods. Verified students buy (cash on
-delivery), exchange and donate textbooks, electronics, furniture, bicycles, hostel
-essentials and more — with in-person handovers on campus. ReFind never collects or
-processes money.
+ReFind is a campus marketplace for pre-owned goods. Students can sell for cash on
+delivery, exchange, or donate textbooks, electronics, furniture, bicycles, hostel
+essentials, and more, with in-person handovers on campus. ReFind never collects or
+processes payments.
 
 ## Features
 
-- **Accounts** — campus-email registration (domain from `ALLOWED_CAMPUS_EMAIL_DOMAIN`),
-  single-use email verification links (24 h), login with brute-force throttling,
-  "keep me signed in", password reset and change, profile with optimised avatar upload,
-  public seller profiles. Unverified accounts can browse but cannot list, order or message.
+- **Accounts** — registration with an optional email-domain allow-list
+  (`ALLOWED_CAMPUS_EMAIL_DOMAIN`), single-use email verification links (24 h) when
+  verification is enabled, login with brute-force throttling, "keep me signed in",
+  password reset and change, profile with optimised avatar upload, and public seller
+  profiles. When verification is enabled, unverified accounts can browse but cannot
+  list, order, or message.
 - **Listings** — Sell / Exchange / Donate, 10 categories, 4 conditions, up to 3 photos
   (validated by decoding pixels, ≤ 5 MB, JPG/PNG/WebP, resized to 1600 px WebP,
   content-hashed to avoid duplicate uploads), optional document, edit/delete,
@@ -44,7 +46,7 @@ processes money.
 
 ## Tech stack
 
-Django 6 (templates, MVT) · PostgreSQL (Neon) · Cloudinary · HTMX 2 · Lucide icons ·
+Django (>=5.2,<7.0; templates, MVT) · PostgreSQL · Cloudinary · HTMX 2 · Lucide icons ·
 hand-written CSS design system (`static/css/site.css`, `marketplace.css`) ·
 Gunicorn + WhiteNoise. No Bootstrap, no SPA framework, no separate REST API.
 
@@ -61,7 +63,7 @@ server/
     views/           marketplace, auth, listings, orders, messaging, dashboard
     management/commands/
       seed_demo_marketplace.py   clear_demo_marketplace.py   import_listings_csv.py
-    tests/           67 tests (auth, listings, orders/concurrency, messaging, admin, seed)
+    tests/           auth, listings, orders/concurrency, messaging, admin, and seed tests
   templates/listings/  pages, partials (HTMX), dashboard/
   static/            css, js, img
 ```
@@ -73,15 +75,19 @@ cd server
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env   # then fill in POSTGRES_URI / CLOUDINARY_URI, keep DEBUG=True
+Copy-Item .env.example .env   # edit local settings as needed; keep DEBUG=True
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Without `POSTGRES_URI` (and with `DEBUG=True`) the app falls back to SQLite; without
-`CLOUDINARY_URI` uploads go to `server/media/`. Without `EMAIL_HOST`, verification and
-password-reset emails are printed to the console.
+With `DEBUG=True`, the app uses SQLite if no PostgreSQL URI is configured. To force
+SQLite even when a PostgreSQL URI is present, set
+`$env:REFIND_USE_POSTGRES = "0"` before running the commands. Without `CLOUDINARY_URI`,
+uploads are stored locally under `server/media/`; use Cloudinary or another persistent
+media store for production. Without `EMAIL_HOST`, emails are printed to the console
+and email verification is disabled by default. Never use the example `SECRET_KEY` in
+production.
 
 ### Demo data (development only)
 
@@ -90,12 +96,14 @@ python manage.py seed_demo_marketplace --yes
 python manage.py clear_demo_marketplace --yes
 ```
 
-Creates 22 fictional demo students (emails on the reserved `demo.refind.test` domain,
-password `ReFind-Demo-2026` or `DEMO_PASSWORD`) and 110 listings across all categories,
-each with an original, labelled "Demo illustration" generated with Pillow. Every record
-is flagged `is_demo` and badged in the UI. The command is idempotent, refuses to run
-unless `DEBUG=True` or `ALLOW_DEMO_SEED=True`, and never creates reviews, messages or
-orders. `clear_demo_marketplace` deletes only `is_demo` records.
+Creates 22 fictional demo students (emails on the reserved `demo.refind.test` domain)
+and 110 listings across all categories. Matching entries in `server/listings/demo_photos.json`
+use credited Unsplash photos; other listings use generated illustrations. Pass
+`--illustrations` to use generated artwork for every listing, or set `DEMO_PASSWORD`
+to choose a password for the demo accounts. Every record is flagged `is_demo` and
+badged in the UI. The command is idempotent, refuses to run unless `DEBUG=True` or
+`ALLOW_DEMO_SEED=True`, and never creates reviews, messages, or orders.
+`clear_demo_marketplace` deletes only `is_demo` records.
 
 ### Importing real listings
 
@@ -110,12 +118,20 @@ validation pipeline as web uploads; the command reports imported / skipped / fai
 ### Tests
 
 ```powershell
+$env:REFIND_TEST_POSTGRES = "0"
 python manage.py test listings --settings=refind.test_settings
-$env:REFIND_TEST_POSTGRES="1"; python manage.py test listings --settings=refind.test_settings --keepdb
 ```
 
-The first uses in-memory SQLite (concurrency tests skipped); the second runs everything,
-including real two-thread race tests, against the configured PostgreSQL server.
+This uses in-memory SQLite; PostgreSQL-only concurrency tests are skipped. To run those
+tests against PostgreSQL, point `POSTGRES_URI` at a dedicated test database, then run:
+
+```powershell
+$env:REFIND_TEST_POSTGRES = "1"
+python manage.py test listings --settings=refind.test_settings
+```
+
+The PostgreSQL test runner creates and tears down its test database. Never point it at
+a production database.
 
 ## Deployment (Render / Railway)
 
@@ -124,11 +140,16 @@ including real two-thread race tests, against the configured PostgreSQL server.
 - Health check: `/healthz/`
 - `render.yaml` and `Procfile` are included.
 
-Required environment variables: `DEBUG=False`, `SECRET_KEY`, `POSTGRES_URI`
-(or legacy `POSTGRESS_URI` / `DATABASE_URL`), `CLOUDINARY_URI`,
-`ALLOWED_CAMPUS_EMAIL_DOMAIN`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
-`DEFAULT_FROM_EMAIL`. Optional: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (the Render /
-Railway hostname is added automatically), `SECURE_HSTS_SECONDS`, `LOG_LEVEL`.
-See `server/.env.example`. Never commit `.env`.
+Set `DEBUG=False`, `SECRET_KEY`, and `POSTGRES_URI` (or `DATABASE_URL`) in the hosting
+dashboard. The legacy spelling `POSTGRESS_URI` is also accepted, but `POSTGRES_URI` is
+preferred. Configure `CLOUDINARY_URI` to persist uploaded files across deployments.
+Without it, media uses local storage and may not survive redeployments. Configure
+`EMAIL_HOST`, `EMAIL_HOST_USER`,
+`EMAIL_HOST_PASSWORD`, and `DEFAULT_FROM_EMAIL` to deliver verification and password
+reset messages. Set `ALLOWED_CAMPUS_EMAIL_DOMAIN` if registration should be restricted
+to specific campus domains; an empty value allows any email domain. `ALLOWED_HOSTS`
+and `CSRF_TRUSTED_ORIGINS` are populated with the Render/Railway hostname when those
+platform variables are available. See `server/.env.example` for all supported
+settings. Never commit `.env` or put secrets in source control.
 
 Run `python manage.py check --deploy` with production variables before going live.
